@@ -137,6 +137,7 @@ bounded model checker, and the Rust core is tested byte for byte against it. Mor
 | `sim/` | The reference simulator, test vectors and traces: the spec. |
 | `tools/` | Small generators: the app's sounds, and the licence list of the Rust crates the app ships. |
 | `docs/` | The documentation above. |
+| `site/` | The website, [checksum-app.github.io](https://checksum-app.github.io). It's published from the [checksum-app.github.io](https://github.com/checksum-app/checksum-app.github.io) repository, so copy changes there. |
 
 ## Building
 
