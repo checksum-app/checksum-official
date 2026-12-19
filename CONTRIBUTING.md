@@ -21,6 +21,9 @@ Thanks for helping. A few things keep the project safe to change.
 
 ## Where things are
 
+[docs/how-it-works.md](docs/how-it-works.md) explains the ledger and sync, [docs/building.md](docs/building.md)
+the setup and release process, and [docs/plugins.md](docs/plugins.md) the plugin contract.
+
 A change usually starts at one end of this chain and follows it through:
 
 | Layer | Start here |

@@ -11,3 +11,4 @@ First public release, in preparation.
 - Settings has Licences and credits: Checksum's licence, the fonts, emoji and libraries it
   includes, and every Rust crate in its core.
 - Edit, delete and payment buttons appear only where the ledger's rules let you make that change.
+- Documentation: a user guide, how it works, privacy, building and plugins, under `docs/`.
