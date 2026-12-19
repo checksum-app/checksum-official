@@ -1,0 +1,239 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Checksum: shared money, no servers</title>
+  <meta name="description" content="Split expenses with friends, flatmates and trips. Every phone keeps the whole ledger and syncs straight to the others. No accounts, no server, no tracking. Free and open source, for Android.">
+  <meta name="theme-color" content="#0B1120">
+  <link rel="icon" href="assets/mark.svg" type="image/svg+xml">
+  <meta property="og:type" content="website">
+  <meta property="og:title" content="Checksum: shared money, no servers">
+  <meta property="og:description" content="Split expenses without accounts or servers. Every phone keeps the whole ledger. Free and open source, for Android.">
+  <meta property="og:image" content="https://anshveer-singh.github.io/checksum-official/assets/og.jpg">
+  <meta name="twitter:card" content="summary_large_image">
+  <link rel="preload" href="assets/fonts/jakarta.woff" as="font" type="font/woff" crossorigin>
+  <link rel="stylesheet" href="style.css">
+  <script src="app.js" defer></script>
+</head>
+<body>
+  <header class="bar">
+    <a class="brand" href="#top" aria-label="Checksum, back to the top">
+      <img src="assets/mark.svg" alt="" width="32" height="32">
+      <span>Check<b>sum</b></span>
+    </a>
+    <nav>
+      <a href="#features">Features</a>
+      <a href="#how">How it works</a>
+      <a href="#privacy">Privacy</a>
+      <a href="https://github.com/Anshveer-Singh/checksum-official">GitHub</a>
+    </nav>
+    <a class="button small" href="#download">Download</a>
+  </header>
+
+  <main id="top">
+    <section class="hero">
+      <div class="glow" aria-hidden="true"></div>
+      <div class="hero-text">
+        <p class="eyebrow">Free and open source · Android</p>
+        <h1>Shared money.<br><span class="shine">No servers.</span></h1>
+        <p class="lead">Split expenses with friends, flatmates and trips. Every phone keeps the whole
+          ledger and syncs straight to the others. No accounts, no company server, no tracking.</p>
+        <div class="actions">
+          <a class="button" data-apk href="https://github.com/Anshveer-Singh/checksum-official/releases/latest">Download for Android</a>
+          <a class="button ghost" href="#how">How it works</a>
+        </div>
+        <p class="meta" data-meta>Android 8.0 or newer</p>
+      </div>
+      <div class="hero-phones" aria-hidden="true">
+        <img class="phone back" src="assets/shots/group.webp" alt="" width="540" height="1200">
+        <img class="phone front" src="assets/shots/home.webp" alt="" width="540" height="1200">
+      </div>
+    </section>
+
+    <section class="pillars">
+      <div><h3>No account</h3><p>Type your name and start. Nothing to sign up for, no password to lose.</p></div>
+      <div><h3>No server</h3><p>Your group's ledger lives on your group's phones, and nowhere else.</p></div>
+      <div><h3>No tracking</h3><p>No ads, no analytics, no crash reports. The app never phones home.</p></div>
+    </section>
+
+    <section class="tour" data-tour hidden>
+      <h2>See it in 90 seconds</h2>
+      <video controls preload="none" poster="assets/og.jpg" playsinline></video>
+    </section>
+
+    <section id="features" class="features">
+      <h2 class="center">Everything a shared tab needs</h2>
+
+      <article class="feature">
+        <img src="assets/shots/add_filled.webp" alt="Adding an expense: price, who paid and how it's split" loading="lazy" width="540" height="1200">
+        <div>
+          <p class="eyebrow">Expenses</p>
+          <h3>Split it any way you like</h3>
+          <ul>
+            <li>Equally, by shares, by exact amounts, or item by item</li>
+            <li>Tax and charges shared in proportion, exact to the paisa</li>
+            <li>Several people paid? Enter what each put in</li>
+            <li>A calculator on the price pad, dates, notes and bill photos</li>
+          </ul>
+        </div>
+      </article>
+
+      <article class="feature flip">
+        <img src="assets/shots/settle.webp" alt="Settle up: what each person owes you" loading="lazy" width="540" height="1200">
+        <div>
+          <p class="eyebrow">Settling up</p>
+          <h3>Know who owes whom</h3>
+          <ul>
+            <li>Your balance across every group, broken down by person</li>
+            <li>Person-to-person debts, or the fewest payments that settle everyone</li>
+            <li>Pay through your own UPI app, and it's recorded for you</li>
+            <li>Share a PDF statement of anyone's ledger</li>
+          </ul>
+        </div>
+      </article>
+
+      <article class="feature">
+        <img src="assets/shots/sync.webp" alt="Sync: nearby phones, Bluetooth, QR and files" loading="lazy" width="540" height="1200">
+        <div>
+          <p class="eyebrow">Syncing</p>
+          <h3>Sync without the internet</h3>
+          <ul>
+            <li>Phone to phone on the same Wi-Fi or a hotspot, encrypted end to end</li>
+            <li>Bluetooth when there's no network at all, with no pairing</li>
+            <li>Far apart? Send an updates file over any messenger, or an animated QR</li>
+            <li>Or keep one encrypted file in your own Google Drive, OneDrive or Dropbox</li>
+          </ul>
+        </div>
+      </article>
+
+      <article class="feature flip">
+        <img src="assets/shots/expense_history.webp" alt="An expense with its split and full history" loading="lazy" width="540" height="1200">
+        <div>
+          <p class="eyebrow">Honest by design</p>
+          <h3>Nobody can fiddle the books</h3>
+          <ul>
+            <li>Every entry is signed by the phone that made it</li>
+            <li>Edits and deletions are new entries: every version stays in the history</li>
+            <li>Conflicting edits are set aside until someone picks one, never guessed</li>
+            <li>Possible duplicate payments are flagged, never silently dropped</li>
+          </ul>
+        </div>
+      </article>
+
+      <article class="feature">
+        <img src="assets/shots/stats.webp" alt="Stats for a group" loading="lazy" width="540" height="1200">
+        <div>
+          <p class="eyebrow">Inside a group</p>
+          <h3>See where the money went</h3>
+          <ul>
+            <li>Spending over time, a spending map, and how money flows between people</li>
+            <li>Activity as a timeline or a chat, with search and filters</li>
+            <li>A notes board for the whole group</li>
+            <li>People without the app, kept track of until they join</li>
+          </ul>
+        </div>
+      </article>
+
+      <article class="feature flip">
+        <img src="assets/shots/appearance.webp" alt="Appearance settings: looks, colours and cards" loading="lazy" width="540" height="1200">
+        <div>
+          <p class="eyebrow">Yours</p>
+          <h3>Make it look like yours</h3>
+          <ul>
+            <li>Theme colour, accent, paper, light or dark</li>
+            <li>A metal or foil balance card that catches the light as you tilt</li>
+            <li>Fonts, list and chat sizes, haptics and sounds</li>
+            <li>Phones and tablets, either way up</li>
+          </ul>
+        </div>
+      </article>
+
+      <article class="feature">
+        <img src="assets/shots/plugins.webp" alt="The plugin store" loading="lazy" width="540" height="1200">
+        <div>
+          <p class="eyebrow">Plugins</p>
+          <h3>Add only what you use</h3>
+          <ul>
+            <li><b>Receipt scanner</b>: photograph a bill and its items, tax and total fill in, read on your phone</li>
+            <li><b>UPI payments</b>: settle up through any UPI app</li>
+            <li><b>Cloud file sync</b>: stay in sync from anywhere, through your own cloud storage</li>
+            <li><b>Splitwise import</b>: bring a group over, balances checked first</li>
+          </ul>
+        </div>
+      </article>
+    </section>
+
+    <section id="how" class="how">
+      <h2 class="center">How it works</h2>
+      <p class="center sub">Each group is a signed, append-only ledger. There's no server in the middle, so there's
+        nothing to hack, sell or shut down.</p>
+      <ol class="steps">
+        <li>
+          <span class="n">1</span>
+          <h3>Add</h3>
+          <p>An expense or payment becomes an entry, signed by your phone. Nobody else can forge or change it.</p>
+          <code>#01 Hotel, 3 nights   ✓ 9f2c…a41e</code>
+        </li>
+        <li>
+          <span class="n">2</span>
+          <h3>Meet</h3>
+          <p>When phones meet, nearby or through a file, each sends what the other is missing, encrypted with the group's key.</p>
+          <code>sent 4 · received 2 · in sync</code>
+        </li>
+        <li>
+          <span class="n">3</span>
+          <h3>Agree</h3>
+          <p>Every phone checks every entry against the same rules, so the same entries always give the same balances.</p>
+          <code>Σ balances = ₹0.00</code>
+        </li>
+      </ol>
+      <p class="center"><a class="link" href="https://github.com/Anshveer-Singh/checksum-official/blob/main/docs/how-it-works.md">Read the details</a></p>
+    </section>
+
+    <section id="privacy" class="privacy">
+      <div>
+        <p class="eyebrow">Privacy</p>
+        <h2>Your money is your group's business</h2>
+        <p>Checksum has no server of its own, so there's nowhere for your data to go. It travels only to
+          your group's phones, or through a file or cloud folder you choose, sealed with your group's key.
+          The receipt scanner reads bills on your phone and uploads nothing.</p>
+        <a class="link" href="https://github.com/Anshveer-Singh/checksum-official/blob/main/docs/privacy.md">What stays where</a>
+      </div>
+      <ul class="checks">
+        <li>No account or sign-up</li>
+        <li>No ads, analytics or crash reports</li>
+        <li>Works with no internet at all</li>
+        <li>Free and open source (GPL-3.0)</li>
+      </ul>
+    </section>
+
+    <section id="download" class="download">
+      <img src="assets/mark.svg" alt="" width="72" height="72">
+      <h2>Get Checksum</h2>
+      <p>Free, for Android 8.0 and newer.</p>
+      <a class="button" data-apk href="https://github.com/Anshveer-Singh/checksum-official/releases/latest">Download for Android</a>
+      <p class="meta" data-meta></p>
+      <details>
+        <summary>Check it's genuine</summary>
+        <p>Every release is signed with the same key. Compare the APK's SHA-256 with the one on the
+          <a class="link" href="https://github.com/Anshveer-Singh/checksum-official/releases">release page</a>, or run
+          <code>apksigner verify --print-certs</code> on it and compare the certificate's SHA-256 digest:</p>
+        <code class="fingerprint">663fb31a81a6cb9459cfe488325ac6ce32676e052f2893f07353c6b4e6e12424</code>
+      </details>
+    </section>
+  </main>
+
+  <footer>
+    <div class="brand"><img src="assets/mark.svg" alt="" width="24" height="24"><span>Check<b>sum</b></span></div>
+    <nav>
+      <a href="https://github.com/Anshveer-Singh/checksum-official">Source code</a>
+      <a href="https://github.com/Anshveer-Singh/checksum-official/blob/main/docs/user-guide.md">User guide</a>
+      <a href="https://github.com/Anshveer-Singh/checksum-official/blob/main/docs/privacy.md">Privacy</a>
+      <a href="https://github.com/Anshveer-Singh/checksum-official/blob/main/SECURITY.md">Security</a>
+      <a href="https://github.com/Anshveer-Singh/checksum-official/blob/main/android/THIRD_PARTY_NOTICES.md">Licences</a>
+    </nav>
+    <p>Free software under the GNU GPL v3.0 or later. Fonts: Plus Jakarta Sans and IBM Plex Mono, SIL Open Font License 1.1.</p>
+  </footer>
+</body>
+</html>
