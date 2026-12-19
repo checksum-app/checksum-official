@@ -4,6 +4,12 @@ Checksum has no server, no accounts, no analytics, no crash reporting and no ads
 contacts a server of ours, because there isn't one. This page lists exactly what is kept, where it
 goes, and why the app asks for each permission.
 
+## This website
+
+The Checksum website counts page views with Cloudflare Web Analytics. It sets no cookies, keeps
+nothing on your device, and Cloudflare says it collects no personal data. The app has no
+analytics of any kind.
+
 ## What's on your phone
 
 - **Your groups' ledgers**: every expense, payment, note and member of the groups you're in, in
