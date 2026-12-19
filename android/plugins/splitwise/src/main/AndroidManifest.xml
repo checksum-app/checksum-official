@@ -1,0 +1,34 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools">
+    <application>
+        <!-- Offers Checksum for spreadsheets opened or shared from another app, only while this
+             plugin is on (SplitwisePlugin.switched). Phones label CSV files differently. -->
+        <activity-alias
+            android:name="app.dac.splitwise.OpenExport"
+            android:targetActivity="app.dac.OpenActivity"
+            android:enabled="false"
+            android:exported="true"
+            tools:ignore="MissingClass">
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:scheme="content" android:mimeType="text/csv" />
+                <data android:scheme="content" android:mimeType="text/comma-separated-values" />
+                <data android:scheme="content" android:mimeType="application/csv" />
+                <data android:scheme="content" android:mimeType="text/x-csv" />
+                <!-- (what a CSV is called once it's been through a computer with Excel) -->
+                <data android:scheme="content" android:mimeType="application/vnd.ms-excel" />
+            </intent-filter>
+            <intent-filter>
+                <action android:name="android.intent.action.SEND" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:mimeType="text/csv" />
+                <data android:mimeType="text/comma-separated-values" />
+                <data android:mimeType="application/csv" />
+                <data android:mimeType="text/x-csv" />
+                <data android:mimeType="application/vnd.ms-excel" />
+            </intent-filter>
+        </activity-alias>
+    </application>
+</manifest>

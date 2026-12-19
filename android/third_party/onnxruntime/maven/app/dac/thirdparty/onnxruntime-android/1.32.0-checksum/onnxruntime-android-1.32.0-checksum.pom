@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project xmlns="http://maven.apache.org/POM/4.0.0">
+  <modelVersion>4.0.0</modelVersion>
+  <groupId>app.dac.thirdparty</groupId>
+  <artifactId>onnxruntime-android</artifactId>
+  <version>1.32.0-checksum</version>
+  <packaging>aar</packaging>
+  <description>ONNX Runtime 1.32.0 (MIT, Microsoft), built from source for Checksum: reduced operators, no telemetry</description>
+  <licenses><license><name>MIT License</name></license></licenses>
+</project>

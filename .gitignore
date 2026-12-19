@@ -1,0 +1,27 @@
+/target/
+**/.venv/
+__pycache__/
+*.pyc
+
+# Android
+android/.gradle/
+android/**/build/
+android/local.properties
+android/.idea/
+*.iml
+android/app/src/main/jniLibs/
+android/app/src/main/java/uniffi/
+
+# Signing keys and secrets: never committed
+*.jks
+*.keystore
+keystore.properties
+.env
+.env.*
+
+# Build outputs and local data
+*.apk
+*.aab
+android/**/build/bench/
+.vscode/
+.DS_Store

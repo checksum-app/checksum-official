@@ -1,0 +1,273 @@
+package app.dac.ui
+
+import app.dac.plugin.PaymentRequest
+import app.dac.SoundManager.Sfx
+import app.dac.plugin.cut
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.Row
+import androidx.compose.animation.togetherWith
+import androidx.compose.animation.slideOutVertically
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.AnimatedContent
+import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Close
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.TopAppBar
+import androidx.compose.material3.TopAppBarDefaults
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.unit.dp
+import kotlinx.coroutines.launch
+import uniffi.dac.formatAmount
+import uniffi.dac.parseAmount
+
+/** Longest note a payment takes (NOTE_MAX in the protocol). */
+private const val NoteMax = 200
+
+/**
+ * What was typed, then what a payment plugin says ("UPI · ref 4021…"), in no more than a note
+ * can hold. The money has moved by now, so a long note gives way rather than stop the record.
+ */
+fun paidNote(typed: String, ref: String): String {
+    val end = ref.trim().cut(NoteMax / 2)
+    val start = typed.trim().cut(NoteMax - end.length - 3).trim()
+    return listOf(start, end).filter { it.isNotEmpty() }.joinToString(" · ")
+}
+
+/** Record a payment (settle up), or edit one: an edit keeps who paid whom, only amount/note change. */
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
+@Composable
+fun PaymentScreen(gid: String, obj: String?, from0: String?, to0: String?, amount0: Long?, done: () -> Unit) {
+    val repo = rememberRepo()
+    val snack = LocalSnackbar.current
+    val haptics = rememberHaptics()
+    val sounds = rememberSounds()
+    val celebrate = LocalCelebrate.current
+    val keyboard = androidx.compose.ui.platform.LocalSoftwareKeyboardController.current
+    val scope = rememberCoroutineScope()
+    var names by remember { mutableStateOf<List<String>>(emptyList()) }
+    var me by remember { mutableStateOf("") }
+    // (saved: Android may close the app while a UPI app is in front, and the answer that comes
+    // back has to find the payment it belongs to)
+    var from by rememberSaveable { mutableStateOf(from0 ?: "") }
+    var to by rememberSaveable { mutableStateOf(to0 ?: "") }
+    var amountText by rememberSaveable { mutableStateOf(amount0?.let { formatAmount(it).replace(",", "") } ?: "") }
+    var note by rememberSaveable { mutableStateOf("") }
+    var loaded by rememberSaveable { mutableStateOf(false) }   // an edited payment's own figures are in the fields
+    // the amount and note it opened with: leaving with others typed asks first
+    var opened by rememberSaveable { mutableStateOf("$amountText\n") }
+    var leaving by remember { mutableStateOf(false) }
+    var saving by remember { mutableStateOf(false) }
+    var groupName by remember { mutableStateOf("") }
+    var currency by remember { mutableStateOf("") }   // (until the group's is known)
+    val app = androidx.compose.ui.platform.LocalContext.current.applicationContext as app.dac.DacApp
+    val pluginsOn by app.plugins.on.collectAsState()
+    val payActions = remember(pluginsOn) { app.plugins.paymentActions(pluginsOn) }
+
+    var slots by remember { mutableStateOf(emptyMap<String, Int>()) }
+    var ghosts by remember { mutableStateOf(emptySet<String>()) }
+    LaunchedEffect(gid, obj) {
+        // (a group gone since, deleted or left, leaves the screen empty rather than crashing)
+        val d = runCatching { repo.read { it.detail(gid) } }.getOrNull() ?: return@LaunchedEffect
+        slots = peopleSlots(d)
+        ghosts = ghostsOf(d)
+        Money.active = d.summary.currency
+        names = d.members.map { it.name }
+        groupName = d.summary.name
+        currency = d.summary.currency
+        me = d.summary.myName
+        if (from.isEmpty()) from = d.summary.myName
+        val a = obj?.takeIf { !loaded }?.let { o -> d.activity.firstOrNull { it.obj == o } } ?: return@LaunchedEffect
+        loaded = true
+        from = a.paidBy.first().name
+        to = a.owedBy.first().name
+        amountText = formatAmount(a.total).replace(",", "")
+        note = a.note ?: ""
+        opened = "$amountText\n$note"
+    }
+    val amount = parseAmount(amountText)
+    val editing = obj != null
+    val label = { n: String -> if (n == me) "You" else n }
+    // Whether the ledger would take it from this phone: a payment only from either of the two
+    // (or whoever acts for them), asked as they're picked rather than refused on Save.
+    val v = repoVersion()
+    val allowed by produceState<Boolean?>(null, gid, obj, from, to, v) {
+        value = if (from.isEmpty() || to.isEmpty() || from == to) null
+        else repo.readOrNull { if (obj == null) it.canPay(gid, from, to) else it.canChange(gid, obj) }
+    }
+    var padOpen by remember { mutableStateOf(false) }   // the pad waits for a tap on the amount
+    val focus = LocalFocusManager.current
+    // (the keyboard goes first: it would cover the pad)
+    fun openPad() { keyboard?.hide(); focus.clearFocus(); haptics.tap(); padOpen = true }
+    val touched = "$amountText\n$note" != opened
+    /** Out without saving; what's been typed isn't thrown away without asking. */
+    fun close() { if (!saving) { if (touched) { keyboard?.hide(); leaving = true } else done() } }
+    BackHandler(enabled = touched || saving) { close() }
+
+    /** Records it; [withNote] is what's typed, or what a plugin says (a UPI app's reference). */
+    fun save(withNote: String) {
+        val amt = amount ?: return
+        if (saving || from.isEmpty() || to.isEmpty() || from == to || allowed != true) return
+        val n = withNote.trim().ifEmpty { null }
+        saving = true
+        scope.launch {
+            repo.write { if (obj == null) it.addPayment(gid, from, to, amt, n) else it.editPayment(gid, obj, amt, n) }
+                .onSuccess { keyboard?.hide(); celebrate(   // the celebration's tick carries the haptic
+                        Celebration(
+                            if (obj == null) "Payment recorded" else "Changes saved",
+                            amt,
+                            detail = listOfNotNull("${label(from)} paid ${if (to == me) "you" else to}", n).joinToString(" · "),
+                            // a new payment is money changing hands: it gets the fuller "settled" sound
+                            sound = if (obj == null) Sfx.Settled else Sfx.Saved,
+                        ),
+                    ); done() }
+                .onFailure { haptics.reject(); saving = false; snack.showSnackbar(it.message ?: "Couldn't save") }
+        }
+    }
+
+    CompositionLocalProvider(LocalPeople provides slots, LocalGhosts provides ghosts) {
+        Scaffold(
+            containerColor = Page,
+            topBar = {
+                TopAppBar(
+                    colors = TopAppBarDefaults.topAppBarColors(containerColor = Page),
+                    title = { Text(if (editing) "Edit payment" else "Record a payment", style = MaterialTheme.typography.titleLarge) },
+                    navigationIcon = { IconButton(onClick = { haptics.tap(); close() }) { Icon(Icons.Default.Close, "Cancel") } },
+                )
+            },
+            snackbarHost = { DacSnackbarHost(snack) },
+            bottomBar = {
+                AnimatedContent(
+                    padOpen,
+                    transitionSpec = {
+                        (slideInVertically(spring(dampingRatio = 0.82f, stiffness = 420f)) { it } + fadeIn()) togetherWith
+                            (slideOutVertically(tween(200)) { it } + fadeOut(tween(150)))
+                    },
+                    label = "pad",
+                ) { open ->
+                if (open) {
+                    CalculatorPad("Amount", amountText, onValue = { amountText = it }, onDone = { padOpen = false })
+                } else
+                Column(Modifier.background(Page).padding(16.dp).navigationBarsPadding().imePadding()) {
+                    BigButton(
+                        if (allowed == false) {
+                            // (said on the button it would have been refused at)
+                            if (from == me || to == me) "You can't record payments here any more"
+                            else "Only ${from} or ${to} can record this".takeIf { it.length <= 44 } ?: "Only the two of them can record this"
+                        } else if (amount != null && from.isNotEmpty() && to.isNotEmpty()) {
+                            // long names give way to the amount, which is what's being agreed to
+                            "${label(from)} paid ${if (to == me) "you" else to} ${rupees(amount)}".takeIf { it.length <= 44 } ?: "Save · ${rupees(amount)}"
+                        } else if (amount == null) (if (amountText.isBlank()) "Enter the amount" else "That amount is too large") else if (to.isEmpty()) "Choose who received it" else "Save",
+                        enabled = amount != null && from.isNotEmpty() && to.isNotEmpty() && from != to && allowed == true,
+                        busy = saving,
+                        color = Owed,
+                    ) { save(note) }
+                }
+                }
+            },
+        ) { pad ->
+            Column(
+                Modifier.fillMaxSize().padding(pad).verticalScroll(rememberScrollState()).padding(horizontal = 16.dp),
+                verticalArrangement = Arrangement.spacedBy(14.dp),
+            ) {
+                AmountHero(amount, editing = padOpen, label = "Amount", onTap = { openPad() }, tooMuch = amountText.isNotBlank())
+                Panel {
+                    Text("Who paid", style = MaterialTheme.typography.titleMedium)
+                    Spacer(Modifier.height(6.dp))
+                    PeopleRow(names, from) { n ->
+                        PersonTile(n, label(n), from == n, Gold) { if (!editing) { haptics.tick(); from = n; if (to == n) to = "" } }
+                    }
+                    Spacer(Modifier.height(10.dp))
+                    Text("Who received it", style = MaterialTheme.typography.titleMedium)
+                    Spacer(Modifier.height(6.dp))
+                    PeopleRow(names.filter { it != from }, to) { n ->
+                        PersonTile(n, label(n), to == n, Owed) { if (!editing) { haptics.tick(); to = n } }
+                    }
+                }
+                Panel {
+                    OutlinedTextField(
+                        note, { note = it.cut(NoteMax) },
+                        label = { Text("Note (UPI, cash…)") },
+                        singleLine = true,
+                        textStyle = MaterialTheme.typography.bodyLarge,
+                        colors = dacFieldColors(),
+                        modifier = Modifier.fillMaxWidth().onFocusChanged { if (it.isFocused) padOpen = false },
+                    )
+                }
+                // plugins that move the money (UPI): paying records the payment once it goes through
+                if (!editing && currency.isNotEmpty() && from.isNotEmpty() && to.isNotEmpty() && from != to) {
+                    payActions.forEach { act ->
+                        androidx.compose.runtime.key(act.id) {
+                            PluginTheme {
+                                act.Panel(PaymentRequest(from, to, me, amount, currency, groupName, gid)) { ref ->
+                                    haptics.confirm()
+                                    // in the field too: if it can't be saved, the reference is still there to save again
+                                    note = paidNote(note, ref)
+                                    save(note)
+                                }
+                            }
+                        }
+                    }
+                }
+                if (from.isNotEmpty() && to.isNotEmpty()) {
+                    Text(
+                        "Only ${if (from == me) "you" else from} or ${if (to == me) "you" else to} can record or change this payment" +
+                            if (from in ghosts || to in ghosts) " (the admin does it for people without the app)." else ".",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = if (allowed == false) Owes else Muted,
+                        modifier = Modifier.padding(horizontal = 4.dp),
+                    )
+                }
+            }
+        }
+        if (leaving) DacDialog(
+            onDismissRequest = { leaving = false },
+            containerColor = Card,
+            title = { Text(if (editing) "Discard your changes?" else "Discard this payment?", style = MaterialTheme.typography.titleLarge) },
+            text = { Text(if (editing) "The payment stays as it was before you opened it." else "It won't be recorded.", style = MaterialTheme.typography.bodyMedium) },
+            confirmButton = { BigButton("Discard", Modifier.width(130.dp), color = Owes) { leaving = false; done() } },
+            dismissButton = { TextButton(onClick = { leaving = false }) { Text("Keep editing", color = Muted) } },
+        )
+    }
+}

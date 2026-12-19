@@ -1,0 +1,15 @@
+[package]
+name = "uniffi-bindgen"
+version = "0.1.0"
+edition = "2021"
+license = "GPL-3.0-or-later"
+publish = false
+
+# Generates the Kotlin bindings from the built libdac.so (library mode). Kept separate
+# from dac-app so generating bindings never needs a C toolchain for the host.
+[[bin]]
+name = "uniffi-bindgen"
+path = "main.rs"
+
+[dependencies]
+uniffi = { version = "0.33", features = ["cli"] }
