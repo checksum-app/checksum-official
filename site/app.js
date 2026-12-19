@@ -44,7 +44,7 @@ const seen = new IntersectionObserver((entries) => {
   }
 }, { threshold: 0.15 });
 
-for (const el of document.querySelectorAll(".pillars > div, .feature, .steps li, .privacy > *, .download > *")) {
+for (const el of document.querySelectorAll(".pillars > div, .feature, .steps li, .privacy > *, .faq details, .download > *")) {
   el.classList.add("reveal");
   seen.observe(el);
 }

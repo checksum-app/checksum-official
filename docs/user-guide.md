@@ -210,10 +210,31 @@ Tap the gear on home.
 
 ## Questions
 
-**Is there a backup?** Every phone in a group holds the whole group. If you lose your phone, ask
-anyone in the group to invite you again; your history syncs back. A group only you have (a solo
-group) lives only on your phone, so send yourself its updates file now and then, or use a cloud
-file.
+### Getting it working
+
+**How do I install it?** On your phone, download the APK from the [Releases](../../../releases) page
+and open it. Android asks whether your browser may install apps: allow it, then tap Install.
+Android 8.0 or newer.
+
+**Android warns that the app is from an unknown developer.** It says that for any app not installed
+from the Play Store. Every release is built from the public source by GitHub Actions and signed
+with the same key; the [README](../README.md#download) shows how to check it. Tap More details,
+then Install anyway.
+
+**How do I update?** Install the new APK over the old one. Everything is kept. Don't uninstall
+first: uninstalling deletes the app's data from that phone.
+
+### Using it
+
+**Is there a backup?** Every phone in a group holds the whole group, so a group survives any one
+phone. A group only you have (a solo group) lives only on your phone, so send yourself its
+updates file now and then, or use a cloud file.
+
+**What if I lose my phone?** Your groups are safe on your friends' phones. A key can't be moved to
+a new phone yet, so on your new phone ask someone to invite you again and join under a new name,
+such as "Asha (new phone)". Your old entries keep counting under your old name, and anyone you
+owe, or who owes you, can still record payments with it. (Deleting a group and rejoining on the
+*same* phone is different: the key is kept, so you come back as yourself.)
 
 **Can someone cheat?** Nobody can change or forge another person's entries: each is signed by the
 phone that made it, and every phone checks every entry against the same rules. See
@@ -224,3 +245,22 @@ internet connection. The internet is used only if you choose the cloud plugin or
 through a messenger.
 
 **What does Checksum collect?** Nothing. See [Privacy](privacy.md).
+
+### When something's not right
+
+**Phones can't find each other.** Open the app on both, and put them on the same Wi-Fi or one
+phone's hotspot. Some public and office Wi-Fi stops devices seeing each other: on the Sync screen,
+use Connect with a QR code, or turn on Bluetooth. Far apart, send an updates file.
+
+**A friend's balance looks different from mine.** Your phones haven't synced since one of you
+made a change. Sync, and both show the same figures. The People sheet shows who's in step with
+you.
+
+**I can't edit or delete something.** Only people in an expense can change it, and only the two
+people in a payment can change that. The buttons appear only where you're allowed to.
+
+**The receipt scanner read something wrong.** Check and fix the lines before saving; it warns when
+the items don't add up to the bill's total. Flat, well-lit photos with the whole bill in frame
+read best.
+
+Still stuck? [Open an issue](../../../issues) on GitHub.
