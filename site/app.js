@@ -1,7 +1,7 @@
 // Fills in the download buttons from the latest GitHub release, shows the video tour if the
 // release has one, and fades sections in as they scroll into view.
 
-const REPO = "Anshveer-Singh/checksum-official";
+const REPO = "checksum-app/checksum-official";
 
 async function latestRelease() {
   try {

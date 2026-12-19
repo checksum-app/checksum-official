@@ -40,7 +40,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
 /** Where Checksum's source code is published, as the GPL asks the app to say. */
-const val SOURCE_URL = "https://github.com/Anshveer-Singh/checksum-official"
+const val SOURCE_URL = "https://github.com/checksum-app/checksum-official"
 
 /**
  * The licence files the build copies into assets/licences/ (see LicenceAssetsTask). [flow]: the
