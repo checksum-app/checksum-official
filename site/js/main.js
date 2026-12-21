@@ -9,6 +9,7 @@ import { $, $$, calm, clamp, easeInOut, easeOut, lerp, smooth, tween } from "./u
 import { makePhones } from "./phone.js";
 import { launch } from "./launch.js";
 import { release } from "./release.js";
+import { video } from "./video.js";
 import start from "./start.js";
 import split from "./split.js";
 import scan from "./scan.js";
@@ -81,7 +82,7 @@ function measure() {
   const W = deck.clientWidth;
   document.documentElement.style.setProperty("--h", `${H}px`);
   const r = $(".region").getBoundingClientRect();
-  const button = $("#start .button");
+  const button = $("#start .buttons");
   view = {
     W, H, x: r.left, y: r.top, w: r.width, h: r.height,
     cx: r.left + r.width / 2, cy: r.top + r.height / 2,
@@ -155,7 +156,7 @@ function paint() {
 }
 
 function loop(now) {
-  draw(now);
+  if (!playing()) draw(now);
   requestAnimationFrame(loop);
 }
 
@@ -266,7 +267,7 @@ let peekTimer = 0;
 function peek() {
   if (calm || at !== 0 || peeks > 2) return;
   peeks++;
-  tween(1500, (t) => { nudge = at === 0 && deck.scrollTop < 2 ? 0.12 * Math.sin(Math.PI * easeInOut(t)) : 0; }, () => { nudge = 0; peekTimer = setTimeout(peek, 5200); });
+  tween(1500, (t) => { nudge = at === 0 && deck.scrollTop < 2 ? (innerWidth < innerHeight ? 0.06 : 0.12) * Math.sin(Math.PI * easeInOut(t)) : 0; }, () => { nudge = 0; peekTimer = setTimeout(peek, 5200); });
 }
 function seen() { peeks = 9; nudge = 0; clearTimeout(peekTimer); }
 deck.addEventListener("scroll", () => { if (deck.scrollTop > view.H * 0.3) seen(); }, { passive: true });
@@ -280,14 +281,18 @@ function resize() {
   deck.scrollTop = keep * view.H;
   drawn = -1;
 }
-const first = Math.max(0, names.indexOf(location.hash.slice(1)));
+const wanted = location.hash.slice(1);
+const first = Math.max(0, names.indexOf(wanted));
+const { watch, playing } = video();
 for (const s of scenes) s.near = true; // so each is put away once, before anything shows
 resize();
 new ResizeObserver(resize).observe(deck);
 document.fonts.ready.then(resize);
 requestAnimationFrame(loop);
 release();
-launch(first === 0 && !calm).then(() => { document.documentElement.classList.add("ready"); peekTimer = setTimeout(peek, 4200); });
+if (wanted === "video") watch();
+addEventListener("hashchange", () => { if (location.hash === "#video") watch(); });
+launch(first === 0 && !calm && wanted !== "video").then(() => { document.documentElement.classList.add("ready"); peekTimer = setTimeout(peek, 4200); });
 
 // for the console and tests
 window.checksum = { go, names, at: () => at, next: () => groups[at]?.next() };

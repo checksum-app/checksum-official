@@ -5,9 +5,9 @@
 .launching .brand { visibility: hidden; }
 
 /* titles rise as their screen arrives */
-.js .scene h1, .js .scene h2, .js .scene .text > .button, .js .scene .opts, .js .scene .chips { opacity: 0; translate: 0 44px; transition: opacity 0.25s ease, translate 0.3s ease; }
-.js .scene.on h1, .js .scene.on h2, .js .scene.on .text > .button, .js .scene.on .opts, .js .scene.on .chips { opacity: 1; translate: 0 0; transition: opacity 0.5s ease, translate 0.9s var(--spring); }
-.js .scene.on .text > .button { transition-delay: 0.08s; }
+.js .scene h1, .js .scene h2, .js .scene .text > .buttons, .js .scene .opts, .js .scene .chips { opacity: 0; translate: 0 44px; transition: opacity 0.25s ease, translate 0.3s ease; }
+.js .scene.on h1, .js .scene.on h2, .js .scene.on .text > .buttons, .js .scene.on .opts, .js .scene.on .chips { opacity: 1; translate: 0 0; transition: opacity 0.5s ease, translate 0.9s var(--spring); }
+.js .scene.on .text > .buttons { transition-delay: 0.08s; }
 .js .scene.on .opts, .js .scene.on .chips { transition-delay: 0.14s; }
 
 /* ---- the phone: 1em is 1/36 of its screen */

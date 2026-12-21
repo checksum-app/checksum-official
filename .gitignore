@@ -25,3 +25,6 @@ keystore.properties
 android/**/build/bench/
 .vscode/
 .DS_Store
+
+# The promo video lives only in the website repository, to keep this one small
+site/assets/checksum.mp4

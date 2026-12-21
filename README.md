@@ -5,9 +5,9 @@ flatmates and trips. Every phone keeps the group's full ledger and phones sync d
 each other. There are no accounts, no company server, no ads and no tracking.
 
 <p align="center">
-  <a href="../../releases/latest/download/checksum-promo.mp4"><img src="docs/promo.jpg" width="720" alt="Checksum: a 90-second tour"></a>
+  <a href="https://checksum-app.github.io/#video"><img src="docs/promo.jpg" width="720" alt="Checksum: a 90-second tour"></a>
   <br>
-  <a href="../../releases/latest/download/checksum-promo.mp4">Watch the 90-second tour</a> (MP4)
+  <a href="https://checksum-app.github.io/#video">Watch the 90-second tour</a>
 </p>
 
 ## Features
@@ -137,7 +137,7 @@ bounded model checker, and the Rust core is tested byte for byte against it. Mor
 | `sim/` | The reference simulator, test vectors and traces: the spec. |
 | `tools/` | Small generators: the app's sounds, and the licence list of the Rust crates the app ships. |
 | `docs/` | The documentation above. |
-| `site/` | The website, [checksum-app.github.io](https://checksum-app.github.io). It's published from the [checksum-app.github.io](https://github.com/checksum-app/checksum-app.github.io) repository, so copy changes there. |
+| `site/` | The website, [checksum-app.github.io](https://checksum-app.github.io). It's published from the [checksum-app.github.io](https://github.com/checksum-app/checksum-app.github.io) repository, so copy changes there. The video, `assets/checksum.mp4`, is only in that repository. |
 
 ## Building
 

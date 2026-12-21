@@ -17,6 +17,12 @@
   <meta property="og:image:width" content="1200">
   <meta property="og:image:height" content="630">
   <meta name="twitter:card" content="summary_large_image">
+  <script type="application/ld+json">
+    {"@context": "https://schema.org", "@type": "VideoObject", "name": "Checksum: split expenses with friends on Android",
+     "description": "A minute and a half with the Checksum app: splitting a bill, scanning a receipt, syncing without internet and settling up.",
+     "thumbnailUrl": "https://checksum-app.github.io/assets/video.jpg", "contentUrl": "https://checksum-app.github.io/assets/checksum.mp4",
+     "uploadDate": "2026-12-21T00:00:00+05:30", "duration": "PT1M28S"}
+  </script>
   <link rel="preload" href="assets/fonts/jakarta.woff" as="font" type="font/woff" crossorigin>
   <link rel="preload" href="assets/shots/home_tall.webp" as="image">
   <link rel="stylesheet" href="style.css">
@@ -42,6 +48,7 @@
         <a href="#insights">Insights</a>
         <a href="#looks">Looks</a>
         <a href="#compare">Compare</a>
+        <a class="only-dock" data-watch href="assets/checksum.mp4">Video</a>
         <a class="only-dock" href="questions.html">Questions</a>
         <a class="only-dock" href="https://github.com/checksum-app/checksum-official">GitHub</a>
       </nav>
@@ -49,6 +56,7 @@
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v11m0 0-4.6-4.6M12 15l4.6-4.6M5 19.6h14"/></svg><span>Download</span></a>
     </div>
     <div class="more">
+      <a data-watch href="assets/checksum.mp4">Video</a>
       <a href="questions.html">Questions</a>
       <a href="https://github.com/checksum-app/checksum-official">GitHub</a>
     </div>
@@ -67,8 +75,11 @@
     <section class="scene" id="start" data-bg="#0B1B3F" data-tone="dark">
       <div class="text">
         <h1>Split expenses with friends</h1>
-        <a class="button" data-get href="https://github.com/checksum-app/checksum-official/releases/latest">
-          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v11m0 0-4.6-4.6M12 15l4.6-4.6M5 19.6h14"/></svg>Download free for Android</a>
+        <div class="buttons">
+          <a class="button" data-get href="https://github.com/checksum-app/checksum-official/releases/latest">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v11m0 0-4.6-4.6M12 15l4.6-4.6M5 19.6h14"/></svg>Download free for Android</a>
+          <a class="button watch" data-watch href="assets/checksum.mp4"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5.2v13.6L19 12 8 5.2Z"/></svg>Watch the video</a>
+        </div>
       </div>
       <p class="sr">Checksum is a free, open source Android app for sharing expenses with friends, flatmates and on trips.
         There is no account to make, and it works with no internet.</p>
@@ -163,6 +174,12 @@
       </div>
     </section>
   </main>
+
+  <dialog class="player" aria-label="Checksum in a minute and a half">
+    <video controls preload="none" poster="assets/video.jpg" src="assets/checksum.mp4" width="1920" height="1080"></video>
+    <button type="button" class="start" aria-label="Play" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5.2v13.6L19 12 8 5.2Z"/></svg></button>
+    <button type="button" class="close" aria-label="Close"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
+  </dialog>
 
   <dialog class="get-dialog" aria-label="Download Checksum">
     <img src="assets/qr.svg" alt="QR code for checksum-app.github.io" width="290" height="290">

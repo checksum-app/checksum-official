@@ -68,7 +68,11 @@ img, svg { display: block; }
   box-shadow: 0 18px 40px -18px rgba(0, 0, 0, 0.55), inset 0 -4px 0 rgba(0, 0, 0, 0.18);
   transition: transform 0.35s var(--bouncy), background 0.2s;
 }
+.buttons { display: flex; flex-wrap: wrap; gap: 14px; }
+.watch { background: rgba(255, 255, 255, 0.13); box-shadow: inset 0 0 0 2px rgba(255, 255, 255, 0.2); }
+.watch svg { fill: currentColor; stroke-width: 1.6; }
 .button:hover { background: #00B976; transform: translateY(-3px); }
+.watch:hover { background: rgba(255, 255, 255, 0.22); }
 .button:active { transform: translateY(2px) scale(0.97); }
 .button svg, .get svg { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; }
 
@@ -141,6 +145,21 @@ body[data-scene="start"] .get { opacity: 0; visibility: hidden; transform: trans
 .more a { opacity: 0.6; transition: opacity 0.2s; }
 .more a:hover { opacity: 1; }
 
+/* ---- the video, over everything */
+.player { border: 0; padding: 0; margin: 0; width: 100vw; height: 100%; max-width: none; max-height: none; background: #05070D; }
+.player[open] { display: grid; place-items: center; animation: player 0.45s var(--ease); }
+.player::backdrop { background: #05070D; }
+.player video { width: min(100vw, 100vh * 16 / 9); width: min(100vw, 100dvh * 16 / 9); height: auto; aspect-ratio: 16 / 9; display: block; background: #05070D; }
+.player .close { position: absolute; top: calc(env(safe-area-inset-top, 0px) + 16px); right: 16px; width: 52px; height: 52px; display: grid; place-items: center; border-radius: 50%; background: rgba(20, 26, 44, 0.8); color: #fff; }
+.player .close svg { width: 24px; height: 24px; stroke: currentColor; stroke-width: 2.4; stroke-linecap: round; }
+.player .start { position: absolute; left: 50%; top: 88%; --size: min(84px, 14vh); width: var(--size); height: var(--size); margin: calc(var(--size) / -2); display: grid; place-items: center; border-radius: 50%; background: var(--green); color: #fff; }
+.player .start[hidden] { display: none; }
+.player .start::before { content: ""; position: absolute; inset: 0; border-radius: 50%; border: 3px solid currentColor; opacity: 0; animation: start 1.8s var(--ease) infinite; }
+.player .start svg { width: 48%; height: 48%; fill: currentColor; }
+@media (orientation: portrait) { .player .start { top: calc(50% + 28.125vw + 84px); } } /* under the picture */
+@keyframes start { from { opacity: 0.7; } to { transform: scale(1.45); opacity: 0; } }
+@keyframes player { from { transform: scale(0.92); opacity: 0; } }
+
 /* ---- the download dialog, for people on a computer */
 .get-dialog {
   border: 0; border-radius: 36px; padding: 68px clamp(28px, 8vw, 64px) 40px; max-width: calc(100vw - 32px); background: #fff; color: var(--ink); text-align: center;
@@ -205,7 +224,8 @@ body[data-scene="start"] .get { opacity: 0; visibility: hidden; transform: trans
   .opts button { flex: none; font-size: clamp(21px, 6vw, 32px); padding: 10px 0; min-height: 52px; white-space: nowrap; }
   .opts button[aria-pressed="true"] { transform: none; }
   #start { padding-top: calc(var(--top) + 78px); }
-  #start .button { min-height: 60px; width: 100%; max-width: 400px; padding: 0 14px; font-size: clamp(17px, 4.9vw, 21px); }
+  .buttons { width: 100%; max-width: 400px; gap: 10px; }
+  #start .button { min-height: 58px; width: 100%; padding: 0 14px; font-size: clamp(17px, 4.9vw, 21px); }
 }
 @media (max-width: 999px) and (min-width: 640px) {
   :root { --head: 88px; }
@@ -228,7 +248,8 @@ body[data-scene="start"] .get { opacity: 0; visibility: hidden; transform: trans
   .opts button::after { bottom: 2px; }
   .brand { left: 34px; }
   #start { padding-top: 58px; }
-  #start .button { min-height: 50px; font-size: 17px; width: auto; padding: 0 22px; }
+  .buttons { flex-wrap: nowrap; max-width: none; }
+  #start .button { min-height: 48px; font-size: 15px; width: auto; padding: 0 14px; gap: 7px; }
   .dock { height: 52px; bottom: 8px; }
   .dock { width: min(560px, calc(100% - 40px)); }
   .get { height: 40px; }
