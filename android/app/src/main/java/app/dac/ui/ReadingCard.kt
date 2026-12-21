@@ -70,7 +70,7 @@ import kotlin.math.sin
  * light moves down it with the reading, each line of text lights up as it's read, sparks rise
  * off the beam, a glow circles the card, and a bar fills as it goes. Everything that moves runs
  * off one frame clock that's only read while drawing, so the animation redraws without
- * recomposing.
+ * recomposing. With the phone's animations off, only how far it has read changes.
  */
 
 private val Cyan = Color(0xFF22D3EE)
@@ -86,6 +86,7 @@ fun ReadingCard(state: SourceState.Working, onCancel: () -> Unit) {
     // the clock, in seconds
     val clock = remember { mutableFloatStateOf(0f) }
     LaunchedEffect(Unit) {
+        if (animationsOff()) return@LaunchedEffect
         val start = withFrameNanos { it }
         while (true) withFrameNanos { clock.floatValue = (it - start) / 1_000_000_000f }
     }
@@ -100,12 +101,14 @@ fun ReadingCard(state: SourceState.Working, onCancel: () -> Unit) {
     val done = min(state.done, marks.size)
     // when each line lit up, for its flash
     val litAt = remember(marks) { FloatArray(marks.size) { -10f } }
-    LaunchedEffect(marks, done) { for (i in 0 until done) if (litAt[i] < -1f) litAt[i] = clock.floatValue }
+    LaunchedEffect(marks, done) { if (!animationsOff()) for (i in 0 until done) if (litAt[i] < -1f) litAt[i] = clock.floatValue }
     // the beam, as a fraction down the bill: sweeping while the lines are found, then following the reading
     val beam = remember { Animatable(0f) }
     val finding = marks.isEmpty()
     LaunchedEffect(finding, done) {
         if (finding) {
+            // (it would jump between the ends with every frame)
+            if (animationsOff()) return@LaunchedEffect
             while (true) {
                 beam.animateTo(1f, tween(1500, easing = FastOutSlowInEasing))
                 beam.animateTo(0f, tween(1500, easing = FastOutSlowInEasing))

@@ -234,7 +234,7 @@ class CloudSync(private val app: DacApp, private val repo: Repo) {
                 }
                 // not an updates file at all: someone emptied or replaced it; put the group back
             }
-            // bill photos: take in what the file has, and write if it lacks any of ours
+            // bill photos: take in what the file has, and write if it should hold others
             val section = photoSection(raw)
             var pics = section
             if (app.sharePhotos.value) {
@@ -242,11 +242,8 @@ class CloudSync(private val app: DacApp, private val repo: Repo) {
                 val inFile = section?.let { sec -> repo.read { it.openPhotos(gid, sec) } }.orEmpty()
                 val took = inFile.count { ReceiptPhotos.receive(app, objs, it.key, it.data) }
                 if (took > 0) app.sync.note("Got $took bill photo${if (took == 1) "" else "s"} through the cloud")
-                val mine = ReceiptPhotos.forCloud(app, objs, CLOUD_PHOTOS)
-                val held = inFile.map { it.key }.toHashSet()
-                if (mine.any { it.first !in held }) {
+                ReceiptPhotos.forCloud(app, objs, inFile, CLOUD_PHOTOS)?.let { files ->
                     write = true
-                    val files = mine.mapNotNull { (k, f) -> runCatching { uniffi.dac.PhotoFile(k, f.readBytes()) }.getOrNull() }
                     pics = repo.read { it.sealPhotos(gid, files) }
                 }
             }

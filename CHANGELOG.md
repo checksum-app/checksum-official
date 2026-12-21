@@ -2,6 +2,27 @@
 
 Notable changes to Checksum, newest first. Versions follow [Semantic Versioning](https://semver.org).
 
+## Unreleased
+
+Fixes:
+
+- Amounts in a group could take on another currency's sign after a back swipe that was let go.
+- Joining under a name that somebody in the group already has no longer shows their balance as
+  yours. The group says that the name is taken, and how to get in.
+- A join request you dismiss stays dismissed. It used to come back at the next sync.
+- Tapping the old name of someone who was handed over opens the person they became, instead of an
+  empty page.
+- Two phones no longer take turns rewriting the group's cloud file. That happened when one of them
+  had a newer version of the app, or had removed a bill photo in a group with more photos than fit.
+- Scanning a bill no longer flickers on a phone with its animations turned off.
+- After a sync, "Up to date with 2 phones" counts only the phones that answered.
+- Deleting a group you joined but haven't synced yet no longer says that nobody else has it.
+- A UPI payment is recorded even if Android closes Checksum while your UPI app is open. It could go
+  through and be left out.
+- Someone removed from a group is no longer offered UPI for a payment they can't record. The payment
+  screen says who can record it.
+- An expense with its own date says "edited" after a change, not "added".
+
 ## 0.1.0 (2026-12-19)
 
 First public release, in preparation.

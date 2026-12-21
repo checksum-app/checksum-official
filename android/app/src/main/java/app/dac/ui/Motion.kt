@@ -15,6 +15,7 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.repeatOnLifecycle
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
@@ -26,6 +27,9 @@ import kotlinx.coroutines.launch
 suspend fun untilReplaced(animation: suspend () -> Unit) = coroutineScope {
     launch(start = CoroutineStart.UNDISPATCHED) { animation() }.join()
 }
+
+/** The phone's animations are off ("Remove animations"): what would go on moving for ever stays still. */
+suspend fun animationsOff() = currentCoroutineContext()[MotionDurationScale]?.scaleFactor == 0f
 
 /** Between one step and the next: 30 steps a second. */
 private const val StepMs = 33L
@@ -43,7 +47,7 @@ fun rememberDrift(periodMs: Int, every: Int = 1): State<Float> {
     val at = remember { mutableFloatStateOf(0f) }
     val owner = LocalLifecycleOwner.current
     LaunchedEffect(owner, periodMs, every) {
-        if (coroutineContext[MotionDurationScale]?.scaleFactor == 0f) return@LaunchedEffect
+        if (animationsOff()) return@LaunchedEffect
         val step = StepMs * every
         owner.lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
             while (true) {

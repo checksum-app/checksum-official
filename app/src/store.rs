@@ -161,6 +161,15 @@ impl Store {
                  COMMIT;",
             )?;
         }
+        if v < 8 {
+            // a join request the creator turned down: kept, as the phone that sent it repeats it
+            self.conn.execute_batch(
+                "BEGIN;
+                 ALTER TABLE join_requests ADD COLUMN dismissed INTEGER NOT NULL DEFAULT 0;
+                 PRAGMA user_version = 8;
+                 COMMIT;",
+            )?;
+        }
         Ok(())
     }
 
@@ -294,10 +303,16 @@ impl Store {
         Ok(())
     }
 
+    /// The requests still to be answered.
     pub fn joins(&self, group: &str) -> rusqlite::Result<Vec<JoinRow>> {
-        let mut st = self.conn.prepare("SELECT key, name, at_ms FROM join_requests WHERE group_id = ?1 ORDER BY at_ms")?;
+        let mut st = self.conn.prepare("SELECT key, name, at_ms FROM join_requests WHERE group_id = ?1 AND NOT dismissed ORDER BY at_ms")?;
         let rows = st.query_map([group], |r| Ok(JoinRow { key: r.get(0)?, name: r.get(1)?, at_ms: r.get(2)? }))?;
         rows.collect()
+    }
+
+    pub fn dismiss_join(&self, group: &str, key: &str) -> rusqlite::Result<()> {
+        self.conn.execute("UPDATE join_requests SET dismissed = 1 WHERE group_id = ?1 AND key = ?2", params![group, key])?;
+        Ok(())
     }
 
     pub fn delete_join(&self, group: &str, key: &str) -> rusqlite::Result<()> {

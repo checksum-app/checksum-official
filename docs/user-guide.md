@@ -53,7 +53,11 @@ your name. The group's creator still has to let you in, in one of two ways:
 
 - **In person**: the creator scans the code your phone shows.
 - **Far away**: your phone sends a join request the next time it syncs with the creator's (or
-  send the creator your code or an updates file). The creator approves it in the group.
+  send the creator your code or an updates file). The creator approves it in the group, or
+  dismisses it; someone dismissed by mistake can still be added in person.
+
+A name can be used once in a group. If yours is taken, the group says so on your phone: delete it
+there and join again with another name.
 
 **People without the app.** In the People sheet, the creator can add people by name who don't
 have the app. Anyone can add expenses and payments for them, and the creator looks after their

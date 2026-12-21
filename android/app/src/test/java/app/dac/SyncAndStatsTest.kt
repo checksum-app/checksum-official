@@ -1,6 +1,7 @@
 package app.dac
 
 import app.dac.sync.Peer
+import app.dac.sync.Round
 import app.dac.sync.seenPeer
 import app.dac.ui.happenedMs
 import app.dac.ui.spendBuckets
@@ -42,6 +43,15 @@ class SyncAndStatsTest {
         assertEquals(3, see(b, "three", 4001, "wifi", 1_000).first.size)
         // gone for a while, then back: worth syncing with at once
         assertTrue(see(b, "one", 4000, "wifi", 60_000).second)
+    }
+
+    /** "Up to date with 3 phones" is about the phones that answered, not the ones that were tried. */
+    @Test fun onlyPhonesThatAnsweredAreCounted() {
+        assertEquals("Up to date with 1 phone", Round(got = 0, answered = 1).outcome(phones = 3))
+        assertEquals("Up to date with 2 phones", Round(got = 0, answered = 2).outcome(phones = 2))
+        assertEquals("Got 1 new change", Round(got = 1, answered = 1).outcome(phones = 3))
+        assertTrue("phone nearby didn't answer" in Round(0, 0).outcome(phones = 1))
+        assertTrue("phones nearby didn't answer" in Round(0, 0).outcome(phones = 3))
     }
 
     private val zone = ZoneId.of("Europe/Berlin")

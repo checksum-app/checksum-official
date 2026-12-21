@@ -790,3 +790,77 @@ fn edit_delete_and_pay_are_offered_only_where_the_ledger_takes_them() {
     bala.delete_item(gid.clone(), dinner).unwrap();
     assert!(!chirag.can_change(gid.clone(), paid).unwrap());
 }
+
+/// A phone waiting to be let in asks again at every sync, so a request the creator has turned
+/// down must stay turned down: it was back on the screen seconds later. Their code still lets them in.
+#[test]
+fn a_dismissed_request_does_not_come_back() {
+    let mem = || Ledger::open(":memory:".into()).unwrap();
+    let (a, b) = (mem(), mem());
+    let gid = a.create_group("Trip".into(), "Asha".into(), "INR".into()).unwrap();
+    b.join_group(a.invite_code(gid.clone()).unwrap(), "Bala".into()).unwrap();
+    sync(&b, &a, &gid);
+    let req = a.detail(gid.clone()).unwrap().join_requests;
+    assert_eq!((req.len(), a.groups().unwrap()[0].pending_joins), (1, 1));
+
+    a.dismiss_join(gid.clone(), req[0].key.clone()).unwrap();
+    sync(&b, &a, &gid);
+    a.import_updates(b.export_updates(gid.clone()).unwrap()).unwrap();
+    assert!(a.detail(gid.clone()).unwrap().join_requests.is_empty(), "asked again, and still dismissed");
+    assert_eq!(a.groups().unwrap()[0].pending_joins, 0);
+
+    a.accept_member_card(b.member_card(gid.clone()).unwrap()).unwrap();
+    sync(&a, &b, &gid);
+    assert!(b.groups().unwrap()[0].is_member);
+}
+
+/// A newcomer who picked a name somebody in the group already has isn't that person. Nobody can
+/// let them in under it, and until they pick another nothing of the other's is shown as theirs.
+#[test]
+fn a_newcomer_with_a_members_name_is_not_that_member() {
+    let mem = || Ledger::open(":memory:".into()).unwrap();
+    let (a, b, c) = (mem(), mem(), mem());
+    let gid = a.create_group("Trip".into(), "Asha".into(), "INR".into()).unwrap();
+    let invite = a.invite_code(gid.clone()).unwrap();
+    b.join_group(invite.clone(), "Bala".into()).unwrap();
+    a.accept_member_card(b.member_card(gid.clone()).unwrap()).unwrap();
+    a.add_expense(gid.clone(), Some("Cab".into()), vec![share("Asha", 1000)], vec![share("Asha", 500), share("Bala", 500)]).unwrap();
+    sync(&a, &b, &gid);
+    b.add_note(gid.clone(), "Keys are with me".into()).unwrap();
+    sync(&b, &a, &gid);
+
+    c.join_group(invite.clone(), "Bala".into()).unwrap();
+    sync(&c, &a, &gid);
+    let d = c.detail(gid.clone()).unwrap();
+    assert!(!d.summary.is_member);
+    assert_eq!(d.summary.name_taken.as_deref(), Some("Bala"));
+    assert_eq!(d.summary.my_net, 0, "that's what the other Bala owes");
+    assert_eq!((d.me.net, d.me.share, d.me.i_owe.len()), (0, 0, 0));
+    assert!(d.members.iter().all(|m| !m.is_me) && d.members.len() == 2);
+    assert!(d.activity.iter().all(|x| x.my_delta == 0) && d.notes.iter().all(|n| !n.mine));
+    assert!(d.peers.iter().any(|p| p.name == "Bala"), "the other Bala is a phone like any other");
+    // the real one still sees their own
+    let real = b.detail(gid.clone()).unwrap().summary;
+    assert_eq!((real.my_net, real.name_taken), (-500, None));
+
+    // Someone without the app is different: whoever joins with exactly their name becomes them.
+    // And whatever the newcomer's phone says, the creator's does too when asked to let them in.
+    let joins = |name: &str| {
+        let l = mem();
+        l.join_group(invite.clone(), name.into()).unwrap();
+        sync(&l, &a, &gid);
+        let taken = l.groups().unwrap()[0].name_taken.clone();
+        (taken, l.member_card(gid.clone()).unwrap())
+    };
+    a.add_ghost(gid.clone(), "Raj".into()).unwrap();
+    assert_eq!(joins("Raj").0, None);
+    let (taken, card) = joins("raj");
+    assert_eq!(taken.as_deref(), Some("Raj"));
+    assert!(a.accept_member_card(card).unwrap_err().to_string().contains("as \"Raj\" to take that over"));
+    a.assign_ghost(gid.clone(), "Raj".into(), "Bala".into()).unwrap();
+    for name in ["Raj", "raj"] {
+        let (taken, card) = joins(name);
+        assert_eq!(taken.as_deref(), Some("Raj"), "handed over: it's Bala's now");
+        assert!(a.accept_member_card(card).unwrap_err().to_string().contains("handed to Bala"));
+    }
+}

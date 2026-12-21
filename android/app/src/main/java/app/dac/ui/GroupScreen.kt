@@ -99,6 +99,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import uniffi.dac.ActivityKind
 import uniffi.dac.GroupDetail
+import uniffi.dac.GroupSummary
 import uniffi.dac.SyncStatus
 
 /** Stable colour slots: the creator first, then everyone in the order they joined. */
@@ -170,7 +171,7 @@ fun GroupScreen(
     val simplified = remember(gid, v) { app.simplified(gid) }
     val listState = rememberLazyListState()
     val d = detail
-    if (d != null) Money.active = d.summary.currency
+    MoneyIn(d?.summary?.currency)
 
     // The key is out of the way while you go down a sheet, and back as you turn round.
     var scrollingDown by remember { mutableStateOf(false) }
@@ -317,7 +318,8 @@ fun GroupScreen(
                                     OwesTint, Owes,
                                 )
                             }
-                        } else if (!d.summary.isMember) item { WaitingToJoin(gid, d.creatorName, onSendFile = { sending = true }) }
+                        } else if (d.summary.nameTaken != null) item { NameTaken(d) { dialog = "delete" } }
+                        else if (!d.summary.isMember) item { WaitingToJoin(gid, d.creatorName, onSendFile = { sending = true }) }
                         if (d.summary.isMember) {
                             // Adding an expense is the key's; People has no tab, so the four there stay roomy.
                             item(key = "actions") {
@@ -341,7 +343,13 @@ fun GroupScreen(
                                 else "They have the invite. Approve to add them.",
                                 BrandTint, Brand,
                             ) {
-                                TextButton(onClick = { scope.launch { repo.write { it.dismissJoin(gid, jr.key) }.onFailure { snack.showSnackbar(it.message ?: "Couldn't dismiss that") } } }) { Text("Dismiss", color = Muted) }
+                                TextButton(onClick = {
+                                    scope.launch {
+                                        repo.write { it.dismissJoin(gid, jr.key) }
+                                            .onSuccess { snack.showSnackbar("Dismissed. To add ${jr.name} after all, scan their code from Invite.") }
+                                            .onFailure { snack.showSnackbar(it.message ?: "Couldn't dismiss that") }
+                                    }
+                                }) { Text("Dismiss", color = Muted) }
                                 var letting by remember(jr.key) { mutableStateOf(false) }
                                 BigButton("Approve", Modifier.width(130.dp), busy = letting) {
                                     letting = true
@@ -467,9 +475,7 @@ fun GroupScreen(
                 text = {
                     Text(
                         "Frees ${kb(d.summary.bytes)} here. " +
-                            (if (d.summary.removed) "Everyone else keeps the group. You were removed, so to come back you'd join again with another name. "
-                            else if (d.summary.lastSyncMs > 0) "Everyone else keeps the group. Rejoin with any invite and you come back as yourself, with your history. "
-                            else "This phone has never synced it, so no one else has a copy: it will be gone for good. ") +
+                            afterDeleting(d.summary) + " " +
                             (if (d.summary.myNet != 0L) "You still ${if (d.summary.myNet < 0) "owe" else "are owed"} ${rupeesAbs(d.summary.myNet)} here. "
                             else if (!simplified && d.me.iOwe.isNotEmpty()) "You're even here overall, but still have people to pay and collect from. " else "") +
                             "Consider Archive instead if you just want it out of the way.",
@@ -486,6 +492,15 @@ fun GroupScreen(
             )
         }
     }
+}
+
+/** What becomes of [g] when it's deleted from this phone, and how you'd come back to it. */
+fun afterDeleting(g: GroupSummary): String = when {
+    g.removed -> "Everyone else keeps the group. You were removed, so to come back you'd join again with another name."
+    g.nameTaken != null -> "Everyone else keeps the group. You can join it again with another name."
+    // (one you joined is on the phone of whoever made it, synced yet or not)
+    g.lastSyncMs > 0 || !g.isCreator -> "Everyone else keeps the group. Rejoin with any invite and you come back as yourself, with your history."
+    else -> "This phone has never synced it, so no one else has a copy: it will be gone for good."
 }
 
 fun kb(bytes: Long) = if (bytes < 1024) "$bytes bytes" else if (bytes < 1024 * 1024) "${bytes / 1024} KB" else String.format(java.util.Locale.US, "%.1f MB", bytes / 1048576.0)
@@ -572,7 +587,7 @@ private fun Hero(d: GroupDetail, skin: Skin, simplified: Boolean, openSync: () -
                 )
             }
             SlideText(
-                "${d.summary.members} ${if (d.summary.members == 1u) "person" else "people"} · you are ${d.summary.myName}",
+                "${d.summary.members} ${if (d.summary.members == 1u) "person" else "people"} · " + if (d.summary.nameTaken != null) "you're not in it yet" else "you are ${d.summary.myName}",
                 MaterialTheme.typography.bodyMedium, soft, Modifier.padding(top = 10.dp),
             )
         }
@@ -788,6 +803,18 @@ private fun WaitingToJoin(gid: String, creator: String, onSendFile: () -> Unit) 
         GhostButton("Send updates (QR, text, file)") { onSendFile() }
         Text("Or just open the app near $creator; they'll get a request to approve.", color = Muted, style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(top = 10.dp))
     }
+}
+
+/** The name this phone asked to join under is somebody's already, so waiting won't get it in. */
+@Composable
+private fun NameTaken(d: GroupDetail, delete: () -> Unit) {
+    val name = d.summary.nameTaken ?: return
+    Notice(
+        "The name $name is taken in this group",
+        if (name in LocalGhosts.current) "${d.creatorName} has been keeping track of $name, who doesn't have the app. If that's you, delete the group here and join again as \"$name\". If not, join again with another name."
+        else "${d.creatorName} can't let in a second $name. Delete the group here and join again with another name. If the first one is you on an older phone, \"$name (new phone)\" would do.",
+        OwesTint, Owes,
+    ) { TextButton(onClick = delete) { Text("Delete it here", color = Owes, fontWeight = FontWeight.Bold) } }
 }
 
 @Composable

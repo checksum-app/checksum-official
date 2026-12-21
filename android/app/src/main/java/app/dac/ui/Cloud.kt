@@ -172,8 +172,9 @@ fun CloudPrompt(gid: String, d: GroupDetail) {
     val state by cloud.state.collectAsState()
     val (on, _) = rememberCloudIcon()
     var hidden by remember(gid) { mutableStateOf(cloud.promptHidden(gid)) }
-    // also for someone not let in yet: their join request can travel through the file
-    if (!on || hidden || gid in state) return
+    // also for someone not let in yet: their join request can travel through the file (unless the
+    // name they asked for is taken, when waiting won't get them in)
+    if (!on || hidden || gid in state || d.summary.nameTaken != null) return
     CloudSetup(gid, d, prompt = true) { cloud.hidePrompt(gid); hidden = true }
 }
 

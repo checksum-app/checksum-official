@@ -3,6 +3,7 @@ package app.dac.ui
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.mutableLongStateOf
+import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.platform.ViewConfiguration
 import androidx.compose.ui.platform.LocalViewConfiguration
@@ -241,7 +242,9 @@ fun initialsOf(name: String): String =
 @Composable
 fun Modifier.personLink(name: String): Modifier {
     val open = LocalOpenMember.current ?: return this
-    return this.clickable(remember { MutableInteractionSource() }, indication = null) { open(name) }
+    // (handed over, they have no ledger of their own any more: it's part of whoever they became's)
+    val now = LocalHanded.current[name] ?: name
+    return this.clickable(remember { MutableInteractionSource() }, indication = null) { open(now) }
 }
 
 @Composable
@@ -310,11 +313,25 @@ fun Name(name: String, style: TextStyle = MaterialTheme.typography.bodyMedium, m
 // ---------- money ----------
 
 /**
+ * Amounts on this screen are in its group's currency, [code] (null: not known yet). Set again each
+ * time the screen is back in front, as a back swipe that's let go may have shown another group's.
+ */
+@Composable
+fun MoneyIn(code: String?) {
+    if (code == null) return
+    remember(code) { code.also { Money.active = it } }
+    LifecycleResumeEffect(code) {
+        Money.active = code
+        onPauseOrDispose {}
+    }
+}
+
+/**
  * Counts up/down to [paise] when it changes. The in-between frames are display only;
  * once settled it shows the exact integer value.
  */
 @Composable
-fun AnimatedRupees(paise: Long, style: TextStyle, color: Color = Color.Unspecified, signed: Boolean = false, roll: Boolean = true) {
+fun AnimatedRupees(paise: Long, style: TextStyle, color: Color = Color.Unspecified, signed: Boolean = false, roll: Boolean = true, code: String = Money.active) {
     // (kept while it's scrolled out of sight, so coming back doesn't count it up again)
     var told by rememberSaveable { mutableLongStateOf(0L) }
     val anim = remember { Animatable(told.toFloat()) }
@@ -326,9 +343,9 @@ fun AnimatedRupees(paise: Long, style: TextStyle, color: Color = Color.Unspecifi
     // (one frame before the count starts, it's still the old figure)
     val shown = if (roll && (anim.isRunning || told != paise)) anim.value.toLong() else paise
     val text = when {
-        signed && shown > 0 -> "+" + rupees(shown)
-        signed && shown < 0 -> "−" + rupeesAbs(shown)
-        else -> rupeesAbs(shown)
+        signed && shown > 0 -> "+" + rupees(shown, code)
+        signed && shown < 0 -> "−" + rupeesAbs(shown, code)
+        else -> rupeesAbs(shown, code)
     }
     // one line always: big totals shrink to fit, as small as it takes, and are never cut short
     // where the figure left would read as a different amount

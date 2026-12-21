@@ -78,6 +78,9 @@ pub struct GroupSummary {
     pub pinned: bool,
     /// The group's latest activity as this phone saw it (see `GroupRow::active_ms`).
     pub last_active_ms: i64,
+    /// Whoever has the name this phone asked to join under: nobody can let it in as them, so it
+    /// has to join again under another. `my_name` then says as much, and is nobody's in the group.
+    pub name_taken: Option<String>,
     /// Someone in the group runs a newer version of the app, whose changes this one can't
     /// read: this phone should be updated to keep syncing with them.
     pub needs_update: bool,
@@ -521,6 +524,29 @@ impl Group {
     fn is_creator(&self) -> bool {
         self.row.creator_pk == self.pk
     }
+
+    /// Whoever here goes by `name` already, so that nobody new can. (Capitals aside: "raj" beside
+    /// "Raj" reads as one person.) Someone without the app makes way for whoever joins with
+    /// exactly their name, and becomes them.
+    fn holder(&self, name: &str) -> Option<String> {
+        let same = |n: &String| n.to_lowercase() == name.to_lowercase();
+        let ghosts = self.replica.ghost_members();
+        let member = self.replica.member_keys().into_values().find(same);
+        member.or_else(|| if matches!(ghosts.get(name), Some(None)) { None } else { ghosts.into_keys().find(same) })
+    }
+
+    /// Who has the name this phone is waiting to be let in under (see `GroupSummary::name_taken`).
+    fn name_taken(&self) -> Option<String> {
+        if self.replica.member_keys().contains_key(&self.pk) { None } else { self.holder(&self.row.my_name) }
+    }
+
+    /// This phone's person, by their name in the group.
+    fn me(&self) -> String {
+        match self.name_taken() {
+            Some(_) => format!("another {}", self.row.my_name),
+            None => self.row.my_name.clone(),
+        }
+    }
 }
 
 impl Inner {
@@ -594,11 +620,13 @@ impl Inner {
     }
 
     pub(crate) fn receive_wire(&mut self, gid: &str, items: &[(Vec<u8>, Vec<u8>)]) -> Result<u32> {
+        self.receive(gid, items.iter().filter_map(|(body, sig)| from_wire(body, sig)).collect())
+    }
+
+    pub(crate) fn receive(&mut self, gid: &str, entries: Vec<Envelope>) -> Result<u32> {
         let g = self.group_mut(gid)?;
-        for (body, sig) in items {
-            if let Some(env) = from_wire(body, sig) {
-                g.replica.receive(env);
-            }
+        for env in entries {
+            g.replica.receive(env);
         }
         self.persist(gid)
     }
@@ -645,14 +673,17 @@ impl Inner {
         people.extend(gh.iter().filter(|(_, to)| to.is_none()).map(|(n, _)| n));
         let syncs = self.store.syncs(&g.row.id)?;
         let last = syncs.first();
+        let me = g.me();
+        let removed = gone.contains(&me);
         Ok(GroupSummary {
             id: g.row.id.clone(),
             name: g.row.name.clone(),
-            my_name: g.row.my_name.clone(),
             is_creator: g.is_creator(),
-            is_member: mem.contains_key(&g.pk) && !gone.contains(&g.row.my_name),
+            is_member: mem.contains_key(&g.pk) && !removed,
             members: people.len() as u32,
-            my_net: st.net.get(&g.row.my_name).copied().unwrap_or(0),
+            my_net: st.net.get(&me).copied().unwrap_or(0),
+            my_name: me,
+            name_taken: g.name_taken(),
             conflicts: st.conflicts.len() as u32,
             pending_joins: if g.is_creator() { self.store.joins(&g.row.id)?.len() as u32 } else { 0 },
             last_sync_ms: last.map(|r| r.at_ms).unwrap_or(0),
@@ -662,7 +693,7 @@ impl Inner {
             last_active_ms: g.row.active_ms,
             needs_update: !g.replica.newer_authors().is_empty(),
             currency: g.row.currency.clone(),
-            removed: gone.contains(&g.row.my_name),
+            removed,
             bytes: self.store.group_bytes(&g.row.id)?,
             people: {
                 let creator = &g.row.creator_name;
@@ -684,20 +715,13 @@ impl Inner {
             self.store.delete_join(gid, key)?;
             return Ok(());
         }
-        // (capitals aside, as with people without the app: "raj" beside "Raj" reads as one person)
-        let same = |n: &&String| n.to_lowercase() == name.to_lowercase();
-        let again = "Ask them to delete the group on their phone and join again";
-        if let Some(n) = mem.values().find(same) {
-            return Err(invalid(format!("Someone called {n} is already in the group. {again} with another name")));
-        }
-        let ghosts = g.replica.ghost_members();
-        if let Some(Some(to)) = ghosts.get(&name) {
-            return Err(invalid(format!("{name} was handed to {to} already. {again} with another name")));
-        }
-        if !ghosts.contains_key(&name) {
-            if let Some(n) = ghosts.keys().find(same) {
-                return Err(invalid(format!("{n} is already here without the app. {again} as \"{n}\" to take that over, or with another name")));
-            }
+        if let Some(n) = g.holder(&name) {
+            let again = "Ask them to delete the group on their phone and join again";
+            return Err(invalid(match g.replica.ghost_members().get(&n) {
+                Some(None) => format!("{n} is already here without the app. {again} as \"{n}\" to take that over, or with another name"),
+                Some(Some(to)) if *to != n => format!("{n} was handed to {to} already. {again} with another name"),
+                _ => format!("Someone called {n} is already in the group. {again} with another name"),
+            }));
         }
         let data = BTreeMap::from([("member".to_string(), json!(name)), ("key".to_string(), json!(key))]);
         self.submit(gid, "ADD_MEMBER", &format!("m-{}", &key[..16]), data, "Adding this person")?;
@@ -835,8 +859,10 @@ impl Ledger {
         inner.add_member(&gid, &req.name, &key)
     }
 
+    /// Turns a request down for good: the phone that sent it goes on asking at every sync. Whoever
+    /// it was can still be added from their member card.
     pub fn dismiss_join(&self, gid: String, key: String) -> Result<()> {
-        Ok(self.lock().store.delete_join(&gid, &key)?)
+        Ok(self.lock().store.dismiss_join(&gid, &key)?)
     }
 
     pub fn rename_group(&self, gid: String, name: String) -> Result<()> {
@@ -1085,7 +1111,7 @@ impl Ledger {
         let st = g.replica.state();
         let mem = g.replica.member_keys();
         let agents = g.replica.agent_keys();
-        let me = g.row.my_name.clone();
+        let me = g.me();
         let dup_objs: HashSet<&String> = st.duplicates.iter().flatten().collect();
         let conflicted: HashSet<&String> = st.conflicts.iter().collect();
         let gh = g.replica.ghost_members();
@@ -1268,7 +1294,7 @@ impl Ledger {
         let g = inner.group(&gid)?;
         let st = g.replica.state();
         let net = *st.net.get(&name).ok_or_else(|| invalid("No such member"))?;
-        Ok(person_ledger(&counted(g, &st.conflicts), &name, &g.row.my_name, net))
+        Ok(person_ledger(&counted(g, &st.conflicts), &name, &g.me(), net))
     }
 
     /// Every version of one object, oldest first — for the conflict / edit-history screen.
@@ -1577,6 +1603,25 @@ mod tests {
         assert_eq!(l.detail(gid.clone()).unwrap().activity.len(), 1);
         drop(l);
         assert_eq!(temp_ledger(&dir, "a.db").detail(gid).unwrap().activity.len(), 1);
+    }
+
+    /// A phone with the app from before requests could be dismissed for good.
+    #[test]
+    fn a_database_from_an_older_version_opens() {
+        let dir = tempfile::tempdir().unwrap();
+        let gid = temp_ledger(&dir, "a.db").create_group("Trip".into(), "asha".into(), "INR".into()).unwrap();
+        let key = "a".repeat(64);
+        {
+            let c = rusqlite::Connection::open(dir.path().join("a.db")).unwrap();
+            c.execute_batch("ALTER TABLE join_requests DROP COLUMN dismissed; PRAGMA user_version = 7;").unwrap();
+            c.execute("INSERT INTO join_requests(group_id, key, name, at_ms) VALUES (?1, ?2, 'bala', 5)", [&gid, &key]).unwrap();
+        }
+        let l = temp_ledger(&dir, "a.db");
+        let asked = |l: &Ledger| l.detail(gid.clone()).unwrap().join_requests.len();
+        assert_eq!(asked(&l), 1, "a request from before still waits for an answer");
+        l.dismiss_join(gid.clone(), key).unwrap();
+        drop(l);
+        assert_eq!(asked(&temp_ledger(&dir, "a.db")), 0);
     }
 
     /// An entry stamped a year ahead (a peer's clock, or a deliberate attempt to stay on

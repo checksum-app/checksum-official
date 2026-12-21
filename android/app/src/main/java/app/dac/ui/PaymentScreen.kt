@@ -100,6 +100,7 @@ fun PaymentScreen(gid: String, obj: String?, from0: String?, to0: String?, amoun
     var leaving by remember { mutableStateOf(false) }
     var saving by remember { mutableStateOf(false) }
     var groupName by remember { mutableStateOf("") }
+    var creator by remember { mutableStateOf("") }
     var currency by remember { mutableStateOf("") }   // (until the group's is known)
     val app = androidx.compose.ui.platform.LocalContext.current.applicationContext as app.dac.DacApp
     val pluginsOn by app.plugins.on.collectAsState()
@@ -115,6 +116,7 @@ fun PaymentScreen(gid: String, obj: String?, from0: String?, to0: String?, amoun
         Money.active = d.summary.currency
         names = d.members.map { it.name }
         groupName = d.summary.name
+        creator = d.creatorName
         currency = d.summary.currency
         me = d.summary.myName
         if (from.isEmpty()) from = d.summary.myName
@@ -235,8 +237,10 @@ fun PaymentScreen(gid: String, obj: String?, from0: String?, to0: String?, amoun
                         modifier = Modifier.fillMaxWidth().onFocusChanged { if (it.isFocused) padOpen = false },
                     )
                 }
-                // plugins that move the money (UPI): paying records the payment once it goes through
-                if (!editing && currency.isNotEmpty() && from.isNotEmpty() && to.isNotEmpty() && from != to) {
+                // plugins that move the money (UPI): paying records the payment once it goes through, so
+                // they wait until it's known that it can be. (A UPI app's answer can come before that, when
+                // Android closed this app while the other was in front: the money went, and nothing was recorded.)
+                if (!editing && allowed == true && currency.isNotEmpty() && from.isNotEmpty() && to.isNotEmpty() && from != to) {
                     payActions.forEach { act ->
                         androidx.compose.runtime.key(act.id) {
                             PluginTheme {
@@ -251,8 +255,10 @@ fun PaymentScreen(gid: String, obj: String?, from0: String?, to0: String?, amoun
                     }
                 }
                 if (from.isNotEmpty() && to.isNotEmpty()) {
+                    val other = if (from == me) to else from
                     Text(
-                        "Only ${if (from == me) "you" else from} or ${if (to == me) "you" else to} can record or change this payment" +
+                        if (allowed == false && (from == me || to == me)) "You can't add to this group any more. Once it's paid, ${if (other in ghosts) creator else other} can record it."
+                        else "Only ${if (from == me) "you" else from} or ${if (to == me) "you" else to} can record or change this payment" +
                             if (from in ghosts || to in ghosts) " (the admin does it for people without the app)." else ".",
                         style = MaterialTheme.typography.bodySmall,
                         color = if (allowed == false) Owes else Muted,

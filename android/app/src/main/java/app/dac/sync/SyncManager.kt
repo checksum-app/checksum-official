@@ -88,6 +88,20 @@ data class SyncState(
     val paused: Map<String, Long> = emptyMap(),
 )
 
+/** How a round with the phones nearby went: the entries that came in, and how many phones answered. */
+internal class Round(val got: Int, val answered: Int) {
+    val changes get() = "Got $got new ${if (got == 1) "change" else "changes"}"
+
+    /** In words, for a round that tried [phones] of them. */
+    fun outcome(phones: Int): String = when {
+        // (a phone in none of your groups hangs up, just as one out of reach does)
+        answered == 0 -> if (phones == 1) "The phone nearby didn't answer, or isn't in any of your groups"
+        else "The phones nearby didn't answer, or aren't in any of your groups"
+        got > 0 -> changes
+        else -> "Up to date with $answered ${if (answered == 1) "phone" else "phones"}"
+    }
+}
+
 /**
  * Nearby sync over any shared network (Wi-Fi, or one phone's hotspot; no internet needed).
  *
@@ -234,15 +248,9 @@ class SyncManager(context: Context, private val repo: Repo) {
         if (peers.isEmpty()) return nobody
         val reached = peers.filter { !isPaused(it) }
         if (reached.isEmpty()) return "Syncing with ${peers.mapNotNull { it.label }.distinct().joinToString()} is paused"
-        val got = syncRound()
-        return when {
-            got < 0 && livePeers().isEmpty() -> nobody   // the app had been closed on it
-            // (a phone in none of your groups hangs up, just as one out of reach does)
-            got < 0 -> if (reached.size == 1) "The phone nearby didn't answer, or isn't in any of your groups"
-            else "The phones nearby didn't answer, or aren't in any of your groups"
-            got == 0 -> "Up to date with ${reached.size} ${if (reached.size == 1) "phone" else "phones"}"
-            else -> "Got $got new ${if (got == 1) "change" else "changes"}"
-        }
+        val r = syncRound()
+        if (r.answered == 0 && livePeers().isEmpty()) return nobody   // the app had been closed on it
+        return r.outcome(reached.size)
     }
 
     /**
@@ -262,11 +270,11 @@ class SyncManager(context: Context, private val repo: Repo) {
             upsertPeer("qr:$host:$port", host, port, "qr")
             val there = livePeers().filter { it.host == host && it.port == port }
             there.flatMap { it.names }.forEach { resume(it) }   // scanning someone's code ends a pause
-            val got = syncRound(there)
+            val r = syncRound(there)
             when {
-                got < 0 -> "Reached that phone, but you have no groups together yet"
-                got == 0 -> "Connected. You're both up to date"
-                else -> "Connected. Got $got new ${if (got == 1) "change" else "changes"}"
+                r.answered == 0 -> "Reached that phone, but you have no groups together yet"
+                r.got == 0 -> "Connected. You're both up to date"
+                else -> "Connected. ${r.changes}"
             }
         }.await()
     }
@@ -294,32 +302,34 @@ class SyncManager(context: Context, private val repo: Repo) {
         val live = livePeers()
         val targets = live.filter { name in it.names }.ifEmpty { live.filter { it.names.isEmpty() } }
         if (targets.isEmpty()) return "$name's phone isn't nearby. Open the app on it (same Wi-Fi, hotspot or Bluetooth), or send them an updates file."
-        val got = syncRound(targets)
+        targets.flatMap { it.names }.forEach { resume(it) }   // (paused under the name they have in another group)
+        val r = syncRound(targets)
         return when {
-            got < 0 -> "Couldn't reach $name's phone"
+            r.answered == 0 -> "Couldn't reach $name's phone"
             // an unnamed phone was tried and turned out to be someone else's
             _state.value.peers.none { name in it.names } -> "Couldn't find $name's phone nearby"
-            got == 0 -> "You and $name agree"
-            else -> "Synced with $name · $got new ${if (got == 1) "change" else "changes"}"
+            r.got == 0 -> "You and $name agree"
+            else -> "Synced with $name · ${r.got} new ${if (r.got == 1) "change" else "changes"}"
         }
     }
 
-    /** One pass over live peers (or just [only]) and every group. Returns entries received, or -1 if no peer answered. */
+    /** One pass over live peers (or just [only]) and every group. */
     // Always on IO: callers include UI scopes (pull-to-refresh, drag-to-sync), and sockets
     // on the main thread throw NetworkOnMainThreadException.
-    private suspend fun syncRound(only: List<Peer>? = null): Int = withContext(Dispatchers.IO) { roundLocked(only) }
+    private suspend fun syncRound(only: List<Peer>? = null): Round = withContext(Dispatchers.IO) { roundLocked(only) }
 
-    private suspend fun roundLocked(only: List<Peer>?): Int = round.withLock {
+    private suspend fun roundLocked(only: List<Peer>?): Round = round.withLock {
         // the ones it knows first: a stranger's phone that keeps it waiting only holds up the end
         val peers = (only ?: livePeers()).filter { !isPaused(it) }.sortedByDescending { it.lastSync }
-        if (peers.isEmpty()) return@withLock 0
+        if (peers.isEmpty()) return@withLock Round(0, 0)
         _state.update { it.copy(busy = true) }
         var received = 0
-        var anyOk = false
+        var answered = 0
         try {
             // (a failed read is for the next round: thrown, it ended the rounds for good)
             val groups = repo.readOrNull { it.groups() }.orEmpty()
             for (p in peers) {
+                var spoke = false
                 var met = false
                 val ways = Ways(wifi = p.host != null, bt = p.hasBt(System.currentTimeMillis()))
                 for (g in groups) {
@@ -328,7 +338,7 @@ class SyncManager(context: Context, private val repo: Repo) {
                     val r = runCatching { syncGroupWith(p, ways, g.id) }
                     // A phone that isn't in this group just hangs up: expected, not an error.
                     r.onSuccess { sum ->
-                        anyOk = true
+                        spoke = true
                         met = true
                         received += sum.received.toInt()
                         markSynced(p, sum.peerName)
@@ -339,13 +349,14 @@ class SyncManager(context: Context, private val repo: Repo) {
                         }
                     }
                 }
+                if (spoke) answered++
                 // nothing new, but "last synced" is: the screens look again once, not once per group
                 if (met) repo.changed(push = false)
             }
         } finally {
             _state.update { it.copy(busy = false, lastRound = System.currentTimeMillis()) }
         }
-        if (anyOk) received else -1
+        Round(received, answered)
     }
 
     /**

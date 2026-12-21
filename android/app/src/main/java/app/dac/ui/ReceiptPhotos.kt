@@ -56,6 +56,7 @@ import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import uniffi.dac.PhotoFile
 import java.io.File
 
 /*
@@ -89,6 +90,7 @@ object ReceiptPhotos {
     private data class Key(val obj: String, val stamp: Long, val page: Int, val pages: Int) {
         override fun toString() = "$obj~$stamp~$page~$pages"
     }
+    private val newestFirst = compareByDescending<Key> { it.stamp }.thenBy { it.obj }.thenBy { it.page }
 
     private val objPattern = Regex("[A-Za-z0-9_-]{1,100}")
 
@@ -193,7 +195,7 @@ object ReceiptPhotos {
         val held = theirs.toHashSet()
         val out = mutableListOf<Pair<String, File>>()
         var size = 0L
-        val mine = keys(context, objs).mapNotNull(::parse).filter { it.pages > 0 }.sortedWith(compareByDescending<Key> { it.stamp }.thenBy { it.obj }.thenBy { it.page })
+        val mine = keys(context, objs).mapNotNull(::parse).filter { it.pages > 0 }.sortedWith(newestFirst)
         for (k in mine) {
             if (k.toString() in held || (newest[k.obj] ?: 0L) > k.stamp) continue
             // they removed this very set: don't send it back
@@ -250,9 +252,37 @@ object ReceiptPhotos {
         return out.takeIf { whole(it) { f -> f.outputStream().use { o -> bmp.compress(Bitmap.CompressFormat.JPEG, 72, o) } } }.also { bmp.recycle() }
     }
 
-    /** One group's photos for its cloud file: newest first, up to [budget] bytes. */
-    fun forCloud(context: Context, objs: Collection<String>, budget: Long): List<Pair<String, File>> =
-        lacking(context, objs, emptyList(), budget)
+    /** What one group's cloud file should hold instead of the photos in it now, or null if they're right. */
+    fun forCloud(context: Context, objs: Set<String>, inFile: List<PhotoFile>, budget: Long): List<PhotoFile>? {
+        val there = inFile.associateBy { it.key }
+        fun copy(key: String) = parse(key)?.let { shareCopy(context, it) }
+        val keys = pickForCloud(there.mapValues { it.value.data.size.toLong() }, keys(context, objs), objs, budget) { copy(it)?.length() }
+        if (there.keys.containsAll(keys)) return null
+        return keys.mapNotNull { k -> there[k] ?: runCatching { PhotoFile(k, copy(k)!!.readBytes()) }.getOrNull() }
+    }
+
+    /**
+     * The newest photos of [objs] among those in the file ([inFile], by key, with their sizes) and
+     * those [here], as far as [budget] bytes go (the first always goes).
+     *
+     * The file's own count whether or not this phone has them: someone may have removed theirs.
+     * If each phone went by what it holds itself, two that hold different ones would take turns
+     * replacing each other's choice, megabytes at a time, for as long as both were on.
+     */
+    internal fun pickForCloud(inFile: Map<String, Long>, here: List<String>, objs: Set<String>, budget: Long, size: (String) -> Long?): List<String> {
+        val all = (inFile.keys + here).mapNotNull(::parse).filter { it.pages > 0 && it.obj in objs }
+        val latest = all.groupBy { it.obj }.mapValues { (_, k) -> k.maxOf { it.stamp } }
+        val out = mutableListOf<String>()
+        var total = 0L
+        for (k in all.filter { it.stamp == latest[it.obj] }.sortedWith(newestFirst)) {
+            val key = k.toString()
+            val bytes = inFile[key] ?: size(key) ?: continue
+            if (out.isNotEmpty() && total + bytes > budget) break
+            total += bytes
+            out += key
+        }
+        return out
+    }
 }
 
 /** A photo from disk, scaled down to about [maxSide] px; null while loading or if unreadable. */

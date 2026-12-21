@@ -294,6 +294,7 @@ fun GroupFolder(
             FitText(
                 when {
                     g.removed -> "Removed"
+                    g.nameTaken != null -> "Name taken"
                     !g.isMember -> "Joining"
                     g.conflicts > 0u -> "${g.conflicts} to review"
                     g.pendingJoins > 0u -> "${g.pendingJoins} waiting"

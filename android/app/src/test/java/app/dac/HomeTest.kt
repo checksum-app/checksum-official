@@ -3,6 +3,7 @@ package app.dac
 import app.dac.ui.Category
 import app.dac.ui.Glance
 import app.dac.ui.Glyphs
+import app.dac.ui.afterDeleting
 import app.dac.ui.categoryOf
 import app.dac.ui.groupLook
 import app.dac.ui.isOpen
@@ -28,6 +29,7 @@ class HomeTest {
         id = id, name = "Group $id", myName = "Me", isCreator = true, isMember = true, members = 3u, myNet = 0,
         conflicts = conflicts.toUInt(), pendingJoins = joins.toUInt(), lastSyncMs = 0, lastSyncWith = null, archived = false,
         currency = currency, removed = false, bytes = 0, people = listOf("Me"), pinned = false, lastActiveMs = 0, needsUpdate = false,
+        nameTaken = null,
     )
 
     private fun glance(owe: List<Pair<String, Long>> = emptyList(), owed: List<Pair<String, Long>> = emptyList()) = Glance(null, null, false, owe, owed)
@@ -52,6 +54,21 @@ class HomeTest {
         assertEquals(emptyList<String>(), stamped(Glance(null, null, false, listOf("Bala" to 300L), listOf("Chirag" to 200L, "Asha" to 50L), mapOf("Bala" to 100L, "Asha" to 550L))))
         // the group itself is gone
         assertEquals(emptyList<String>(), stamped(null))
+    }
+
+    /** Deleting says who still has the group, and only promises what joining again gives. */
+    @Test fun deletingSaysWhatBecomesOfIt() {
+        val mine = group("a")
+        assertTrue("no one else has a copy" in afterDeleting(mine))
+        assertTrue("come back as yourself" in afterDeleting(mine.copy(lastSyncMs = 5)))
+        // joined and not synced yet: whoever made it still has it
+        val joined = mine.copy(isCreator = false, isMember = false)
+        assertTrue("Everyone else keeps the group" in afterDeleting(joined))
+        // the name they asked under is somebody else's, or they were removed: not as themselves
+        for (g in listOf(joined.copy(nameTaken = "Raj", lastSyncMs = 5), joined.copy(removed = true, lastSyncMs = 5))) {
+            assertFalse("yourself" in afterDeleting(g))
+            assertTrue("another name" in afterDeleting(g))
+        }
     }
 
     /** In the chat a message is from whoever paid, not from whoever typed it in. */

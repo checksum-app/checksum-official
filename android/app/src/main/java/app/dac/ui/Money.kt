@@ -22,9 +22,9 @@ val Currencies = listOf(
 fun currencyOf(code: String) = Currencies.firstOrNull { it.code == code } ?: Currency(code, "$code ", code)
 
 /**
- * The currency amounts are shown in right now. A group screen sets it to the group's
- * currency while it composes; elsewhere it's the user's default. Kept global (not a
- * CompositionLocal) because amounts are also formatted in share texts and PDFs.
+ * The currency of the group on screen, for amounts there that don't say which ([MoneyIn] sets it).
+ * Any other screen says which itself: during a back swipe it's on screen together with a group's.
+ * Kept global (not a CompositionLocal) because amounts are also formatted in share texts and PDFs.
  */
 object Money {
     @Volatile var active: String = "INR"

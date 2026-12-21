@@ -12,8 +12,10 @@ import app.dac.ui.firstLetter
 import app.dac.ui.initialsOf
 import app.dac.ui.namesIn
 import app.dac.ui.paidNote
+import app.dac.ui.shortDay
 import app.dac.ui.systemText
 import app.dac.ui.timelineDays
+import app.dac.ui.whenWritten
 import java.time.LocalDate
 import java.time.LocalDateTime
 import java.time.ZoneId
@@ -166,6 +168,21 @@ class ClockAndTextTest {
     @Test fun theListIsByDay() {
         val shown = listOf(item("b", ms(today, 20), "Asha"), item("a", ms(today, 1), "Asha"), item("z", ms(today.minusDays(3), 12), "Bala"))
         assertEquals(mapOf(today to listOf("b", "a"), today.minusDays(3) to listOf("z")), timelineDays(shown).mapValues { (_, l) -> l.map { it.single().obj } })
+    }
+
+    /** The time under an entry is its last change's, so an edit doesn't pass for the day it was added. */
+    @Test fun anEntrySaysWhatWasDoneAtItsTime() = inEnglish {
+        val at = ms(today, 16)
+        val bill = item("a", ms(today.minusDays(9), 9), "Asha", happened = at)
+        val time = clockTime(at)
+        val day = "dated ${shortDay("$today")}"
+        assertEquals(time, whenWritten(bill))
+        assertEquals("$day · added $time", whenWritten(bill.copy(date = "$today")))
+        assertEquals("$day · edited $time", whenWritten(bill.copy(date = "$today", edited = true)))
+        assertEquals("$day · deleted $time", whenWritten(bill.copy(date = "$today", edited = true, voided = true)))
+        // one brought over has no time of its own, until somebody changes it here
+        assertEquals("brought over", whenWritten(bill.copy(date = "$today", broughtMs = at)))
+        assertEquals("$day · edited $time", whenWritten(bill.copy(date = "$today", broughtMs = at, edited = true)))
     }
 
     /** A group brought over adds everyone in it at once. */

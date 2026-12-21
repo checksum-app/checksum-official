@@ -60,7 +60,7 @@ fun MemberScreen(gid: String, name: String, back: () -> Unit, openItem: (String)
         repo.readOrNull { it.detail(gid) to it.ledger(gid, name) }?.let { value = it }
     }
     val (d, l) = data ?: (null to null)
-    d?.let { Money.active = it.summary.currency }
+    MoneyIn(d?.summary?.currency)
     CompositionLocalProvider(LocalPeople provides (d?.let { peopleSlots(it) } ?: emptyMap()), LocalGhosts provides (d?.let { ghostsOf(it) } ?: emptySet()), LocalHanded provides (d?.let { handedOf(it) } ?: emptyMap())) {
         Scaffold(
             containerColor = Page,

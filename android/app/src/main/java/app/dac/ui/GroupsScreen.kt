@@ -68,7 +68,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
@@ -363,9 +362,7 @@ fun GroupsScreen(start: String? = null, open: (String) -> Unit, openMember: (gid
             text = {
                 Text(
                     "Frees ${kb(g.bytes)} here. " +
-                        (if (g.removed) "Everyone else keeps the group. You were removed, so to come back you'd join again with another name. "
-                        else if (g.lastSyncMs > 0) "Everyone else keeps the group. Rejoin with any invite and you come back as yourself, with your history. "
-                        else "This phone has never synced it, so no one else has a copy: it will be gone for good. ") +
+                        afterDeleting(g) + " " +
                         (if (g.myNet != 0L) "You still ${if (g.myNet < 0) "owe" else "are owed"} ${rupeesAbs(g.myNet, g.currency)} there. " else if (isOpen(g, home?.glances?.get(g.id))) "You're even there overall, but still have people to pay and collect from. " else ""),
                     style = MaterialTheme.typography.bodyMedium,
                 )
@@ -540,7 +537,6 @@ private fun SettingsSheet(openSource: (String) -> Unit, close: () -> Unit) {
 private fun OverallCard(all: List<GroupSummary>, glances: Map<String, Glance>, currency: String, onTap: () -> Unit) {
     val groups = all.filter { it.currency == currency }
     val others = all.count { it.currency != currency && isOpen(it, glances[it.id]) }
-    Money.active = currency
     // One set for all three figures, so the headline always equals "get" minus "owe".
     // A group you were removed from still counts: its old debts can still be settled.
     val sides = groups.map { sidesOf(it, glances[it.id]) }
@@ -553,8 +549,7 @@ private fun OverallCard(all: List<GroupSummary>, glances: Map<String, Glance>, c
         open == 0 -> "${all.size} ${if (all.size == 1) "group" else "groups"}, nothing open"
         else -> "$open open ${if (open == 1) "group" else "groups"}" + if (others > 0) " · $others in another currency" else ""
     }
-    // (made anew when the currency changes: figures that stay the same would keep the old sign)
-    key(currency) { BalanceCard(net, owe, owed, about, settled = open == 0, onTap) }
+    BalanceCard(net, owe, owed, currency, about, settled = open == 0, onTap)
 }
 
 /**
@@ -562,7 +557,7 @@ private fun OverallCard(all: List<GroupSummary>, glances: Map<String, Glance>, c
  * tips under a finger, its figures cut into the metal or foil.
  */
 @Composable
-fun BalanceCard(net: Long, owe: Long, owed: Long, about: String, settled: Boolean, onTap: () -> Unit) {
+fun BalanceCard(net: Long, owe: Long, owed: Long, currency: String, about: String, settled: Boolean, onTap: () -> Unit) {
     val p = Palette
     val skin = p.skin
     val holo = rememberHolo()
@@ -581,15 +576,15 @@ fun BalanceCard(net: Long, owe: Long, owed: Long, about: String, settled: Boolea
                 )
                 Box(Modifier.padding(end = 96.dp).then(if (skin.metal) Modifier.sheen(holo, skin.ramp[5], spill = true) else Modifier).then(cut)) {
                     if (settled) Text("All settled", color = ink, style = MaterialTheme.typography.displayMedium, maxLines = 1)
-                    else AnimatedRupees(net, MaterialTheme.typography.displayMedium, ink)
+                    else AnimatedRupees(net, MaterialTheme.typography.displayMedium, ink, code = currency)
                 }
                 Box(Modifier.padding(end = 96.dp).then(if (skin.metal) cut else Modifier)) { FitText("Tap for the breakdown", MaterialTheme.typography.labelMedium, soft) }
             }
             Column(Modifier.padding(top = 10.dp)) {
                 // one height for both, also when a large amount shrinks in one of them
                 Row(Modifier.height(androidx.compose.foundation.layout.IntrinsicSize.Max), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    MiniStat("To pay", owe, Modifier.weight(1f).fillMaxHeight(), holo, skin)
-                    MiniStat("To collect", owed, Modifier.weight(1f).fillMaxHeight(), holo, skin)
+                    MiniStat("To pay", owe, currency, Modifier.weight(1f).fillMaxHeight(), holo, skin)
+                    MiniStat("To collect", owed, currency, Modifier.weight(1f).fillMaxHeight(), holo, skin)
                 }
                 Box(Modifier.padding(top = 10.dp).then(if (skin.metal) cut else Modifier)) { FitText(about, MaterialTheme.typography.labelMedium, soft) }
             }
@@ -762,11 +757,11 @@ fun CurrencyChips(selected: String, onPick: (String) -> Unit) {
 
 /** A figure in its own panel, cut into the card: the panel's lips catch the light as it tilts. */
 @Composable
-private fun MiniStat(label: String, amount: Long, modifier: Modifier, holo: Holo, skin: Skin) {
+private fun MiniStat(label: String, amount: Long, currency: String, modifier: Modifier, holo: Holo, skin: Skin) {
     val cut = Modifier.engraved(holo, skin.lights, skin.shade)
     Column(modifier.cardPanel(holo, skin).padding(14.dp)) {
         Box(if (skin.metal) cut else Modifier) { FitText(label, MaterialTheme.typography.labelMedium, skin.ink.copy(alpha = if (skin.metal) 0.85f else 0.78f)) }
-        Box(cut) { AnimatedRupees(amount, MaterialTheme.typography.titleLarge, skin.ink) }
+        Box(cut) { AnimatedRupees(amount, MaterialTheme.typography.titleLarge, skin.ink, code = currency) }
     }
 }
 

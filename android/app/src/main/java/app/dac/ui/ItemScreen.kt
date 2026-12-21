@@ -98,7 +98,7 @@ fun ItemScreen(gid: String, obj: String, back: () -> Unit, editExpense: (String)
     val a: Activity? = d?.activity?.firstOrNull { it.obj == obj }
     val isPay = a?.kind == ActivityKind.PAYMENT
     val me = d?.summary?.myName ?: ""
-    d?.let { Money.active = it.summary.currency }
+    MoneyIn(d?.summary?.currency)
 
     fun run(what: String, deleting: Boolean = false, block: (uniffi.dac.Ledger) -> Unit) = scope.launch {
         repo.write(block)

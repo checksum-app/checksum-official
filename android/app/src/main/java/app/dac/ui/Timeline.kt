@@ -49,6 +49,16 @@ import uniffi.dac.ActivityKind
 import java.time.LocalDate
 import java.time.ZoneId
 
+/**
+ * When an entry was written, under the day it's listed on: that's the time of its last change, so
+ * an old bill whose price was put right today says "edited", not that it was added today.
+ */
+fun whenWritten(a: Activity): String {
+    if (a.broughtMs != null && !a.edited) return "brought over"   // (listed on its day: there's no time to show)
+    val did = if (a.voided) "deleted" else if (a.edited) "edited" else "added"
+    return (a.date?.let { "dated ${shortDay(it)} · $did " } ?: "") + clockTime(a.timeMs)
+}
+
 /** A heavy bar through the middle of the content: "this no longer counts". */
 fun Modifier.struck(on: Boolean): Modifier = if (!on) this else composed {
     val c = Muted
@@ -252,8 +262,7 @@ private fun TimelineRowBody(a: Activity, sno: Int, me: String, last: Boolean, vp
                     else FitText(rupees(a.total), MaterialTheme.typography.bodySmall.copy(fontWeight = FontWeight.Bold), Ink)
                 }
                 Text(
-                    // (one brought over from another app is listed on its day: there's no time to show)
-                    (if (a.broughtMs != null && !a.edited) "brought over" else (a.date?.let { "dated ${shortDay(it)} · added " } ?: "") + clockTime(a.timeMs)) + (if (a.items.isNotEmpty()) " · ${a.items.size} ${if (a.items.size == 1) "subitem" else "subitems"}" else if (!isPay && a.owedBy.size > 1) " · split ${a.owedBy.size} ways" else "") + (if (isPay) a.note?.let { " · $it" } ?: "" else ""),
+                    whenWritten(a) + (if (a.items.isNotEmpty()) " · ${a.items.size} ${if (a.items.size == 1) "subitem" else "subitems"}" else if (!isPay && a.owedBy.size > 1) " · split ${a.owedBy.size} ways" else "") + (if (isPay) a.note?.let { " · $it" } ?: "" else ""),
                     style = MaterialTheme.typography.labelSmall, color = Faint, maxLines = 1, overflow = TextOverflow.Ellipsis,
                 )
                 val flags = listOfNotNull(
