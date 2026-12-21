@@ -1,6 +1,6 @@
 // Pick a look: the app's looks take turns on the phone, and the whole screen takes on their colour.
 
-import { $, h, calm } from "./util.js";
+import { $, h, calm, lite } from "./util.js";
 
 // colour: what the screen floods with. foil: the look's own home card, from its lit corner to its dark one.
 const LOOKS = [
@@ -49,10 +49,18 @@ export default function looks({ section, phones, bg, tone }) {
     const done = () => { while (screen.children.length > 1) screen.firstChild.remove(); while (flood.children.length > 1) flood.firstChild.remove(); };
     if (still || calm) { done(); }
     else {
+      const reach = Math.hypot(view.W, view.H);
       const from = `${view.cx}px ${view.cy}px`;
-      wave.animate([{ clipPath: `circle(0px at ${from})` }, { clipPath: `circle(${Math.hypot(view.W, view.H)}px at ${from})` }], { duration: 950, easing: "cubic-bezier(.3,.1,.2,1)" }).finished.then(done, () => {});
-      img.animate([{ clipPath: "circle(0% at 50% 45%)" }, { clipPath: "circle(120% at 50% 45%)" }], { duration: 620, easing: "cubic-bezier(.3,.1,.2,1)" });
-      phones.main.screen.animate([{ filter: "brightness(1.25)" }, { filter: "none" }], 500);
+      if (lite) {
+        // a disc that grows, and a plain fade: both cost the phone next to nothing
+        wave.style.cssText += `;inset:auto;left:${view.cx - reach}px;top:${view.cy - reach}px;width:${reach * 2}px;height:${reach * 2}px;border-radius:50%`;
+        wave.animate([{ transform: "scale(0)" }, { transform: "none" }], { duration: 950, easing: "cubic-bezier(.3,.1,.2,1)" }).finished.then(done, () => {});
+        img.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 420, easing: "ease-out" });
+      } else {
+        wave.animate([{ clipPath: `circle(0px at ${from})` }, { clipPath: `circle(${reach}px at ${from})` }], { duration: 950, easing: "cubic-bezier(.3,.1,.2,1)" }).finished.then(done, () => {});
+        img.animate([{ clipPath: "circle(0% at 50% 45%)" }, { clipPath: "circle(120% at 50% 45%)" }], { duration: 620, easing: "cubic-bezier(.3,.1,.2,1)" });
+        phones.main.screen.animate([{ filter: "brightness(1.25)" }, { filter: "none" }], 500);
+      }
     }
     title.textContent = l.name;
     title.classList.remove("swap");
@@ -72,7 +80,8 @@ export default function looks({ section, phones, bg, tone }) {
 
   return {
     size(v) { view = v; },
-    enter() { near = true; phones.main.screen.dataset.ui = "looks"; phones.main.el.classList.add("tappable"); flood.style.display = "block"; show(0, true); play(0, 1500); },
+    place(t) { if (Math.abs(t) >= 1 && (at || !screen.firstChild)) show(0, true); }, // ready for the next visit
+    enter() { near = true; phones.main.el.classList.add("tappable"); flood.style.display = "block"; show(0, true); play(0, 1500); },
     leave() { near = false; clearTimeout(timer); phones.main.el.classList.remove("tappable"); flood.replaceChildren(); flood.style.display = ""; },
   };
 }

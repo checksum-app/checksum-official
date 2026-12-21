@@ -3,7 +3,7 @@
 // fly to their place on the page while the stage opens onto it. Any key, tap or scroll skips it.
 // Shapes and timings are the app's own (Launch.kt), on its 200-unit board.
 
-import { $, clamp, lerp } from "./util.js";
+import { $, clamp, lerp, lite } from "./util.js";
 
 const HALF = "M58 32H142C156 32 166 42 166 56V69C166 80 158 86 148 86H134C125 86 121 77 126 69L131 62H76C71 62 68.5 66.5 71.5 70.5L91 95.5H60L38 63C30 50 38 32 58 32Z";
 const NAVY = [13, 33, 73], GREEN = [0, 168, 107], MINT = [52, 211, 153], SNOW = [248, 250, 252], WHITE = [255, 255, 255];
@@ -155,7 +155,7 @@ export async function launch(wanted) {
         const colour = i % 2 ? MINT : SNOW;
         c.save();
         c.globalAlpha = o; c.translate(x, y); c.scale(s, s);
-        c.shadowColor = css(colour, 0.5); c.shadowBlur = 10 * scale * dpr;
+        if (!lite) { c.shadowColor = css(colour, 0.5); c.shadowBlur = 10 * scale * dpr; }
         c.fillStyle = css(colour); c.fillText(ch, 0, 0);
         c.restore();
       });

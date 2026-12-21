@@ -5,7 +5,7 @@
 //   enter()      it's now the screen in view        leave()  it no longer is
 //   show(i)      one of its options was picked, by hand or in turn
 
-import { $, $$, calm, clamp, easeInOut, easeOut, lerp, smooth, tween } from "./util.js";
+import { $, $$, calm, lite, clamp, easeInOut, easeOut, lerp, smooth, tween } from "./util.js";
 import { makePhones } from "./phone.js";
 import { launch } from "./launch.js";
 import { release } from "./release.js";
@@ -24,6 +24,7 @@ const stage = $(".stage");
 const bg = $(".bg");
 const nav = $(".rail nav");
 const marker = $(".marker");
+const brand = $(".brand");
 const themeColour = $('meta[name="theme-color"]');
 const sections = $$(".scene");
 const names = sections.map((s) => s.id);
@@ -36,6 +37,8 @@ const scenes = names.map((n, i) => make[n]({ section: sections[i], stage, phones
 
 let view = {};
 let at = -1; // the screen in view
+let started = false; // it has (nearly) come to rest, and its own animation is under way
+let top = 0; // how far down the deck is, kept here: asking the page after every move makes it lay itself out again
 let nudge = 0; // a small push added to the scroll position, to show there's more below
 
 // ---- options: big words that take turns until someone picks one
@@ -78,7 +81,7 @@ const rgb = (hex) => [1, 3, 5].map((k) => parseInt(hex.slice(k, k + 2), 16));
 const mix = (a, b, t) => { const [x, y] = [rgb(a), rgb(b)]; return `rgb(${x.map((v, k) => Math.round(lerp(v, y[k], t))).join(" ")})`; };
 
 function measure() {
-  const H = deck.clientHeight;
+  const H = deck.getBoundingClientRect().height; // often a fraction on phones; rounded, every screen would stop a little off
   const W = deck.clientWidth;
   document.documentElement.style.setProperty("--h", `${H}px`);
   const r = $(".region").getBoundingClientRect();
@@ -95,7 +98,9 @@ function measure() {
 }
 
 const marks = [];
+let dock = false; // the rail lies along the bottom
 function measureMarks() {
+  dock = getComputedStyle(nav).flexDirection === "row";
   names.forEach((_, i) => {
     const a = links[i];
     marks[i] = a ? { x: a.offsetLeft, y: a.offsetTop, w: a.offsetWidth, h: a.offsetHeight } : null;
@@ -104,17 +109,21 @@ function measureMarks() {
 
 let drawn = -1;
 function draw(now) {
-  const p = clamp(deck.scrollTop / view.H + nudge, 0, names.length - 1);
+  let p = clamp(top / view.H + nudge, 0, names.length - 1);
+  if (Math.abs(p - Math.round(p)) * view.H < 1.5) p = Math.round(p); // in place: the neighbours are put away
   phones.draw(p, now);
   if (p === drawn) return;
   drawn = p;
   const i = Math.min(Math.floor(p), names.length - 1);
   const f = smooth(p - i);
-  bg.style.setProperty("--bg", mix(colours[i], colours[Math.min(i + 1, names.length - 1)], f));
+  bg.style.backgroundColor = mix(colours[i], colours[Math.min(i + 1, names.length - 1)], f);
   scenes.forEach((s, k) => { if (Math.abs(p - k) < 1.05 || s.near) { s.near = Math.abs(p - k) < 1.05; s.place?.(clamp(p - k, -1, 1)); } });
   moveMarker(p);
   const nearest = Math.round(p);
   if (nearest !== at) change(nearest);
+  if (Math.abs(p - at) < 0.25) sections[at].classList.add("on"); // its title comes in once the last screen has made room
+  if (!started && Math.abs(p - at) < 0.05) begin();
+  if (dock) brand.style.transform = p ? `translate3d(0, ${(-Math.min(p, 1) * view.H).toFixed(1)}px, 0)` : ""; // the logo leaves with the first screen
 }
 
 function moveMarker(p) {
@@ -125,29 +134,32 @@ function moveMarker(p) {
   const from = a || b;
   if (!from) return;
   const to = b || a;
-  const dock = getComputedStyle(nav).flexDirection === "row";
   marker.style.opacity = a ? 1 : f;
   marker.style.transform = dock
     ? `translateX(${lerp(from.x + from.w / 2, to.x + to.w / 2, f) - 15}px)`
     : `translateY(${lerp(from.y + from.h / 2, to.y + to.h / 2, f) - 13}px)`;
-  if (dock) nav.scrollLeft = lerp(a ? from.x + from.w / 2 : 0, to.x + to.w / 2, f) - nav.clientWidth / 2;
 }
 
 function change(to) {
   const from = at;
   at = to;
   if (from >= 0) {
-    groups[from]?.stop();
-    scenes[from].leave?.();
+    if (started) { groups[from]?.stop(); scenes[from].leave?.(); }
     sections[from].classList.remove("on");
   }
-  sections[to].classList.add("on");
   document.body.dataset.scene = names[to];
+  if (dock) nav.scrollTo({ left: marks[to] ? marks[to].x + marks[to].w / 2 - nav.clientWidth / 2 : 0, behavior: calm || from < 0 ? "auto" : "smooth" });
   links.forEach((a, i) => (i === to ? a?.setAttribute("aria-current", "true") : a?.removeAttribute("aria-current")));
   paint();
-  scenes[to].enter?.();
-  groups[to]?.start();
-  history.replaceState(null, "", to ? `#${names[to]}` : location.pathname);
+  started = false;
+}
+
+/** Starts a screen's own animation: once it's there, so it doesn't make the way there stutter. */
+function begin() {
+  started = true;
+  scenes[at].enter?.();
+  groups[at]?.start();
+  history.replaceState(null, "", at ? `#${names[at]}` : location.pathname);
 }
 
 function paint() {
@@ -155,22 +167,25 @@ function paint() {
   themeColour.content = colours[at];
 }
 
+const root = document.documentElement.classList;
 function loop(now) {
-  if (!playing()) draw(now);
+  const covered = root.contains("launching") && !root.contains("arriving"); // the opening hides the page
+  if (!playing() && !(lite && covered)) draw(now);
   requestAnimationFrame(loop);
 }
 
 // ---- moving
 
 let moving = null; // stops the glide under way
+function scrollTo(y) { top = clamp(y, 0, (names.length - 1) * view.H); deck.scrollTop = top; }
 function halt() { moving?.(); moving = null; }
 
 function glide(target, ms, ease) {
   halt();
-  if (calm) { deck.scrollTop = target; return; }
+  if (calm) { scrollTo(target); return; }
   deck.classList.add("driven"); // snapping would fight the glide
-  const from = deck.scrollTop;
-  moving = tween(ms, (t) => { deck.scrollTop = lerp(from, target, ease(t)); }, () => { moving = null; deck.classList.remove("driven"); });
+  const from = top;
+  moving = tween(ms, (t) => scrollTo(lerp(from, target, ease(t))), () => { moving = null; deck.classList.remove("driven"); });
 }
 
 /** Goes to a screen: a glide to the one next door, a cut to one further away. */
@@ -181,7 +196,7 @@ function go(to) {
   if (Math.abs(to - at) < 2) { glide(target, 900, easeInOut); return; }
   if (!calm) deck.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 420, easing: "ease-out" });
   deck.classList.add("driven");
-  deck.scrollTop = target - Math.sign(to - at) * view.H * 0.3;
+  scrollTo(target - Math.sign(to - at) * view.H * 0.3);
   glide(target, 620, easeOut);
 }
 
@@ -225,7 +240,7 @@ const point = (e) => ({ x: e.clientX, y: e.clientY, at: e.timeStamp });
 addEventListener("pointerdown", (e) => {
   if (e.pointerType === "mouse" || !e.isPrimary || visualViewport.scale > 1.01 || e.target.closest(".rail, dialog")) return;
   halt();
-  drag = { id: e.pointerId, x: e.clientX, y: e.clientY, top: deck.scrollTop, from: at, strip: e.target.closest(".chips, .opts"), axis: "", trail: [point(e)] };
+  drag = { id: e.pointerId, x: e.clientX, y: e.clientY, top, from: at, strip: e.target.closest(".chips, .opts"), axis: "", trail: [point(e)] };
 });
 addEventListener("pointermove", (e) => {
   if (e.pointerId !== drag?.id) return;
@@ -233,10 +248,11 @@ addEventListener("pointermove", (e) => {
   if (!drag.axis) {
     if (Math.hypot(dx, dy) < 8) return;
     drag.axis = Math.abs(dx) > Math.abs(dy) ? "x" : "y";
+    drag.slack = dy; // it starts from here, not with a jump
     deck.classList.add("driven");
   }
   drag.trail.push(point(e));
-  if (drag.axis === "y") deck.scrollTop = drag.top - dy;
+  if (drag.axis === "y") scrollTo(drag.top - (dy - drag.slack));
 });
 const drop = (e) => {
   if (e.pointerId !== drag?.id) return;
@@ -244,7 +260,7 @@ const drop = (e) => {
   const end = e.type === "pointerup" ? point(e) : trail.at(-1);
   const before = trail.find((q) => end.at - q.at < 110) ?? trail.at(-1); // the last tenth of a second tells how fast it was
   drag = null;
-  if (!axis) { if (deck.scrollTop !== from * view.H) glide(from * view.H, 420, easeOut); return; }
+  if (!axis) { if (Math.abs(top - from * view.H) > 1) glide(from * view.H, 420, easeOut); return; }
   const way = axis === "y" ? "y" : "x";
   const moved = end[way] - (axis === "y" ? y : x);
   const lately = (end[way] - before[way]) / Math.max(1, end.at - before.at); // px per ms
@@ -267,10 +283,13 @@ let peekTimer = 0;
 function peek() {
   if (calm || at !== 0 || peeks > 2) return;
   peeks++;
-  tween(1500, (t) => { nudge = at === 0 && deck.scrollTop < 2 ? (innerWidth < innerHeight ? 0.06 : 0.12) * Math.sin(Math.PI * easeInOut(t)) : 0; }, () => { nudge = 0; peekTimer = setTimeout(peek, 5200); });
+  tween(1500, (t) => { nudge = at === 0 && top < 2 ? (innerWidth < innerHeight ? 0.06 : 0.12) * Math.sin(Math.PI * easeInOut(t)) : 0; }, () => { nudge = 0; peekTimer = setTimeout(peek, 5200); });
 }
 function seen() { peeks = 9; nudge = 0; clearTimeout(peekTimer); }
-deck.addEventListener("scroll", () => { if (deck.scrollTop > view.H * 0.3) seen(); }, { passive: true });
+deck.addEventListener("scroll", () => {
+  if (!moving && !drag) top = deck.scrollTop; // scrolled by the browser itself: a link, a find, zoomed in
+  if (peeks < 9 && top > view.H * 0.3) seen();
+}, { passive: true });
 
 // ---- begin
 
@@ -278,7 +297,7 @@ function resize() {
   const keep = at < 0 ? first : at;
   measure();
   measureMarks();
-  deck.scrollTop = keep * view.H;
+  scrollTo(keep * view.H);
   drawn = -1;
 }
 const wanted = location.hash.slice(1);
@@ -286,6 +305,7 @@ const first = Math.max(0, names.indexOf(wanted));
 const { watch, playing } = video();
 for (const s of scenes) s.near = true; // so each is put away once, before anything shows
 resize();
+draw(performance.now());
 new ResizeObserver(resize).observe(deck);
 document.fonts.ready.then(resize);
 requestAnimationFrame(loop);

@@ -31,6 +31,7 @@ export default function scan({ phones }) {
   phones.main.el.append(paper, beam);
 
   const el = phones.main.el;
+  const cutTo = (y) => { for (const e of [paper, beam]) e.style.setProperty("--cut", y); };
   let stopTween = () => {};
   let here = false;
 
@@ -38,13 +39,13 @@ export default function scan({ phones }) {
     el.classList.remove("read", "reading", "dropped");
     rows.forEach((r) => r.classList.remove("in"));
     total.textContent = "₹0";
-    el.style.setProperty("--cut", "0%");
+    cutTo("0%");
     el.classList.add("scanning", "landing");
     await wait(900);
     el.classList.add("reading");
     stopTween = tween(1900, (t) => {
       const cut = easeInOut(t) * 0.6 + t * 0.4;
-      el.style.setProperty("--cut", `${(cut * 104).toFixed(2)}%`);
+      cutTo(`${(cut * 104).toFixed(2)}%`);
       rows.forEach((r, i) => r.classList.toggle("in", cut > 0.36 + i * 0.105));
     });
     await wait(1900);
@@ -63,7 +64,7 @@ export default function scan({ phones }) {
   el.addEventListener("click", () => here && read.play());
 
   return {
-    enter() { here = true; phones.main.screen.dataset.ui = "review"; el.classList.add("tappable"); read.play(); },
+    enter() { here = true; el.classList.add("tappable"); read.play(); },
     leave() {
       here = false;
       read.stop();

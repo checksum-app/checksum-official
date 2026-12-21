@@ -6,6 +6,10 @@ export const $$ = (s, root = document) => [...root.querySelectorAll(s)];
 /** The visitor asked their system for less motion. */
 export const calm = matchMedia("(prefers-reduced-motion: reduce)").matches;
 
+/** A phone or small tablet: the same scenes, drawn with fewer and smaller layers (.lite in the styles). */
+export const lite = matchMedia("(max-width: 999px), (pointer: coarse)").matches;
+document.documentElement.classList.toggle("lite", lite);
+
 export const clamp = (v, lo = 0, hi = 1) => Math.min(hi, Math.max(lo, v));
 export const lerp = (a, b, t) => a + (b - a) * t;
 export const smooth = (t) => { t = clamp(t); return t * t * (3 - 2 * t); };

@@ -9,7 +9,6 @@ export default function start({ phones }) {
     h("i.fab", {}, "New group"));
   phones.main.screen.append(home);
   return {
-    enter() { phones.main.screen.dataset.ui = "home"; },
     place(t) { home.classList.toggle("live", Math.abs(t) < 1); },
   };
 }

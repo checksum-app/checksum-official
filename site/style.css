@@ -37,17 +37,17 @@
 }
 
 /* each screen is dark, light or green; everything on top follows */
-body { --fg: #fff; --accent: var(--mint); --sum: var(--mint); --marker: var(--mint); }
-body[data-tone="light"] { --fg: var(--ink); --accent: var(--green); --sum: var(--green); --marker: var(--green); }
-body[data-tone="green"] { --sum: #8CF3CB; --marker: #fff; --accent: #fff; }
+body, .scene { --fg: #fff; --accent: var(--mint); --sum: var(--mint); --marker: var(--mint); color: var(--fg); }
+[data-tone="light"] { --fg: var(--ink); --accent: var(--green); --sum: var(--green); --marker: var(--green); }
+[data-tone="green"] { --sum: #8CF3CB; --marker: #fff; --accent: #fff; }
 
 * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
 html, body { height: 100%; margin: 0; }
 body {
   font: 18px/1.5 "Jakarta", system-ui, -apple-system, "Segoe UI", sans-serif;
-  color: var(--fg); background: #0B1B3F;
+  background: #0B1B3F;
   -webkit-font-smoothing: antialiased; text-rendering: optimizeLegibility;
-  overflow: hidden; transition: color 0.4s ease;
+  overflow: hidden;
 }
 h1, h2, p { margin: 0; }
 h1, h2 { font-weight: 800; letter-spacing: -0.045em; line-height: 0.98; text-wrap: balance; }
@@ -58,7 +58,7 @@ button { font: inherit; color: inherit; background: none; border: 0; padding: 0;
 img, svg { display: block; }
 :focus-visible { outline: 3px solid var(--accent); outline-offset: 4px; border-radius: 8px; }
 .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
-.bg { position: fixed; inset: 0; background: var(--bg, #0B1B3F); overflow: hidden; }
+.bg { position: fixed; inset: 0; background: #0B1B3F; overflow: hidden; }
 .flood { position: absolute; inset: 0; display: none; }
 
 .button {
@@ -190,26 +190,27 @@ body[data-scene="start"] .get { opacity: 0; visibility: hidden; transform: trans
   h2 { font-size: clamp(36px, 10.6vw, 72px); }
   .rail { position: static; width: auto; padding: 0; display: block; }
   .more { display: none; }
-  .brand { position: fixed; z-index: 5; top: var(--top); left: 22px; font-size: 27px; transition: opacity 0.3s, transform 0.4s var(--ease); }
-  body[data-scene]:not([data-scene="start"]) .brand { opacity: 0; transform: translateY(-20px); pointer-events: none; }
+  .brand { position: fixed; z-index: 5; top: var(--top); left: 22px; font-size: 27px; }
+  body[data-scene]:not([data-scene="start"]) .brand { opacity: 0; pointer-events: none; }
   .dock {
     position: fixed; z-index: 5; left: 10px; right: 10px; bottom: calc(10px + env(safe-area-inset-bottom, 0px)); height: 60px;
     flex-direction: row; align-items: center; border-radius: 22px; padding-right: 7px; overflow: hidden;
-    background: rgba(9, 13, 25, 0.94); color: #fff; backdrop-filter: blur(18px); -webkit-backdrop-filter: blur(18px);
+    background: #0C101D; color: #fff;
     box-shadow: 0 16px 40px -14px rgba(0, 0, 0, 0.55);
   }
   .rail nav {
     flex: 1; margin: 0; height: 100%; flex-direction: row; align-items: stretch; overflow-x: auto; scrollbar-width: none;
-    -webkit-mask-image: linear-gradient(90deg, transparent, #000 22px calc(100% - 26px), transparent);
-    mask-image: linear-gradient(90deg, transparent, #000 22px calc(100% - 26px), transparent);
     padding: 0 26px 0 12px;
   }
   .rail nav::-webkit-scrollbar { display: none; }
+  .dock::before { content: ""; position: absolute; z-index: 1; left: 0; top: 0; bottom: 0; width: 24px; background: linear-gradient(90deg, #0C101D, transparent); pointer-events: none; }
   .rail nav a { display: flex; align-items: center; padding: 0 12px; font-size: 18px; white-space: nowrap; opacity: 0.55; }
   .rail nav .only-dock { display: flex; }
   .marker { top: auto; bottom: 9px; left: 0; width: 30px; height: 4px; background: var(--mint) !important; }
   .get { align-self: center; flex: none; width: 52px; height: 46px; padding: 0; justify-content: center; background: var(--green) !important; color: #fff !important; }
   .get span { display: none; }
+  .get { position: relative; box-shadow: none; }
+  .get::before { content: ""; position: absolute; right: 100%; top: -7px; bottom: -7px; width: 26px; background: linear-gradient(90deg, transparent, #0C101D); pointer-events: none; }
   body[data-scene="start"] .get { transform: none; width: 0; margin-left: -8px; }
 
   .scene { padding: var(--top) 22px calc(var(--dock) + 14px); justify-content: space-between; gap: 0; }
@@ -217,8 +218,6 @@ body[data-scene="start"] .get { opacity: 0; visibility: hidden; transform: trans
   .region { inset: calc(var(--top) + var(--head)) 0 calc(var(--dock) + 78px) 0; }
   .opts {
     flex: none; flex-direction: row; gap: 26px; width: calc(100% + 44px); margin: 0 -22px; padding: 0 22px; overflow-x: auto; scrollbar-width: none; pointer-events: auto; position: relative;
-    -webkit-mask-image: linear-gradient(90deg, transparent, #000 22px calc(100% - 40px), transparent);
-    mask-image: linear-gradient(90deg, transparent, #000 22px calc(100% - 40px), transparent);
   }
   .opts::-webkit-scrollbar { display: none; }
   .opts button { flex: none; font-size: clamp(21px, 6vw, 32px); padding: 10px 0; min-height: 52px; white-space: nowrap; }

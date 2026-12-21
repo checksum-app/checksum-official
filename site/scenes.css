@@ -71,7 +71,6 @@
 .v-split { left: var(--x); top: 0; height: 100%; display: flex; flex-direction: column; }
 .band {
   position: relative; flex: 1 1 0; min-height: 44px; overflow: hidden; container-type: size; pointer-events: auto; text-align: left; color: #0B1324;
-  translate: 0 calc(var(--in) * var(--i) * 70px);
   transition: flex-grow 0.95s var(--spring), transform 0.5s var(--spring);
   display: flex; align-items: center; justify-content: space-between; gap: 14px; padding: 0 clamp(22px, 5%, 64px);
 }
@@ -229,6 +228,7 @@
 
 /* ---- looks */
 .look-name { font-weight: 800; font-size: clamp(30px, 3.4vw, 66px); letter-spacing: -0.045em; line-height: 1.05; opacity: 0.72; }
+.js .scene:not(.on) .look-name { opacity: 0; animation: none; }
 .look-name.swap { animation: swap 0.6s var(--spring) both; }
 @keyframes swap { from { transform: translateY(0.7em); opacity: 0; } }
 .flood i { position: absolute; inset: 0; }
@@ -261,10 +261,19 @@ thead .us { border-radius: 22px 22px 0 0; }
 tbody tr:last-child .us { border-radius: 0 0 22px 22px; }
 .us svg { stroke: #34D399; width: clamp(32px, 2.9vw, 56px); height: clamp(32px, 2.9vw, 56px); stroke-width: 4; }
 .us .no { opacity: 1; stroke: rgba(255, 255, 255, 0.4); }
-.js #compare tbody td, .js #compare tbody th { opacity: 0; transition: opacity 0.2s; }
+.js #compare thead, .js #compare tbody td, .js #compare tbody th { opacity: 0; transition: opacity 0.2s; }
+.js #compare.on thead { opacity: 1; transition: opacity 0.45s 0.1s; }
 .js #compare.on tbody td, .js #compare.on tbody th { opacity: 1; transition: opacity 0.45s calc(0.2s + var(--i) * 70ms); }
 .js .table .us .yes { stroke-dasharray: 34; stroke-dashoffset: 34; }
 .js .on .table .us .yes { stroke-dashoffset: 0; transition: stroke-dashoffset 0.5s ease-out calc(0.35s + var(--i) * 95ms); }
+
+/* ---- drawn lighter, for phones */
+.lite .v-split, .lite .v-settle, .lite .v-insights { will-change: transform; }
+.lite .slab { background: #222834; }
+.lite .slab.back { box-shadow: 0 3em 6em -1.5em rgba(0, 0, 0, 0.5); }
+.lite .foil::before { mix-blend-mode: normal; opacity: 0.5; }
+.lite .v-settle::before { width: 720px; height: 720px; margin: -360px; border-width: 24px; }
+.lite.launching .roll, .lite.launching .foil::before { animation-play-state: paused; }
 
 /* ---- the same, on a phone */
 @media (max-width: 999px) {

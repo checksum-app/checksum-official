@@ -1,8 +1,11 @@
 // The 3D phones and where they stand in each scene.
 
-import { h, lerp, smooth, clamp, calm } from "./util.js";
+import { h, lerp, smooth, clamp, calm, lite } from "./util.js";
 
 const GLYPHS = ["$", "€", "£", "₹", "¥", "₩", "₺"];
+
+/** What the travelling phone shows in each scene. */
+const SCREENS = { start: "home", scan: "review", sync: "chat", looks: "looks" };
 
 /** A phone built from stacked slabs. 1em is 1/36 of its screen's width. */
 class Phone {
@@ -10,14 +13,14 @@ class Phone {
     this.screen = h("div.screen");
     const slabs = Array.from({ length: layers }, (_, i) => h("i.slab", { style: `--z:${(i + 1) / layers}` }));
     slabs.at(-1).classList.add("back");
-    this.el = h(`div.phone.${name}`, {}, ...slabs, h("i.face"), this.screen, h("i.glare"));
+    this.el = h(`div.phone.${name}`, {}, ...slabs, h("i.face"), this.screen, (this.glare = h("i.glare")));
   }
 
   /** x, y in px from the middle of the stage; angles in degrees. Each phone has a 3D space of its own. */
   put({ x, y, s, rx, ry, rz }) {
     this.el.style.transform =
       `translate(${x.toFixed(1)}px, ${y.toFixed(1)}px) perspective(1700px) scale(${s.toFixed(4)}) rotateX(${rx.toFixed(2)}deg) rotateY(${ry.toFixed(2)}deg) rotateZ(${rz.toFixed(2)}deg)`;
-    this.el.style.setProperty("--gx", `${(50 + ry * 1.7).toFixed(1)}%`);
+    if (!lite) this.glare.style.setProperty("--gx", `${(50 + ry * 1.7).toFixed(1)}%`);
   }
 
   show(on) {
@@ -30,9 +33,9 @@ class Phone {
  * to sync. `names` is the order of the scenes.
  */
 export function makePhones(root, names) {
-  const main = new Phone("main", 7);
-  const left = new Phone("left", 4);
-  const right = new Phone("right", 4);
+  const main = new Phone("main", lite ? 1 : 7);
+  const left = new Phone("left", lite ? 1 : 4);
+  const right = new Phone("right", lite ? 1 : 4);
   const coins = GLYPHS.map((c, i) => h(`i.coin.${["green", "pale", "deep"][i % 3]}`, {}, c));
   root.append(left.el, right.el, main.el, ...coins);
 
@@ -99,6 +102,12 @@ export function makePhones(root, names) {
     drawCoins(p, now);
     if (!pose) return;
 
+    // on its way in or out it already shows, or still shows, that scene's screen
+    const i = Math.floor(p);
+    const [a, b] = [SCREENS[names[i]], SCREENS[names[i + 1]]];
+    const ui = a && b ? (p - i < 0.5 ? a : b) : a || b;
+    if (ui !== main.ui) { main.ui = ui; main.screen.dataset.ui = ui; }
+
     const sway = calm ? 0 : Math.sin(now / 1500);
     tilt.x = lerp(tilt.x, tilt.tx, 0.07);
     tilt.y = lerp(tilt.y, tilt.ty, 0.07);
@@ -137,7 +146,7 @@ export function makePhones(root, names) {
       const y = home.y - (view.wide ? 0 : unit * 14) - Math.cos(a) * unit * 9 * near + depth * unit * 8 * near;
       coin.style.transform = `translate(${x.toFixed(1)}px, ${y.toFixed(1)}px) perspective(500px) rotateY(${(Math.cos(a) * 48).toFixed(1)}deg) scale(${(near * close * 0.92).toFixed(3)})`;
       coin.style.zIndex = depth > 0 ? 3 : 1;
-      coin.style.filter = `brightness(${(0.8 + depth * 0.2).toFixed(2)})`;
+      if (!lite) coin.style.filter = `brightness(${(0.8 + depth * 0.2).toFixed(2)})`;
     });
   }
 

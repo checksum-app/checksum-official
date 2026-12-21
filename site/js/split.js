@@ -94,11 +94,16 @@ export default function split({ section, stage }) {
     toggle(i);
   }
 
-  // the bill lands whole, is cut, and the pieces take their colours
-  const open = script(async (wait) => {
+  function reset() {
+    stopCount();
     box.className = "v v-split whole";
     opened = false;
-    bands.forEach((b) => { b.has = 0; b.amount.textContent = "₹0"; b.el.style.flexGrow = 0.2; });
+    bands.forEach((b) => { b.has = 0; b.amount.textContent = "₹0"; b.el.style.flexGrow = 0.2; b.el.classList.remove("out"); });
+  }
+
+  // the bill lands whole, is cut, and the pieces take their colours
+  const open = script(async (wait) => {
+    reset();
     await wait(420);
     box.classList.add("slashed");
     await wait(330);
@@ -133,9 +138,10 @@ export default function split({ section, stage }) {
     enter() { way = 0; out = new Set(); open.play(); },
     leave() { open.stop(); demo.stop(); },
     place(t) {
+      if (Math.abs(t) >= 1) reset();
       box.style.visibility = Math.abs(t) >= 1 ? "hidden" : "visible";
       box.style.transform = `translate3d(0, ${(-t * 100).toFixed(2)}%, 0)`;
-      box.style.setProperty("--in", Math.max(0, -t).toFixed(3));
+      bands.forEach((b, i) => { b.el.style.translate = t < 0 ? `0 ${(-t * i * 70).toFixed(1)}px` : ""; }); // the bands arrive spread out
     },
     show(i, byHand) {
       if (i === 0 && !byHand) return; // the opening shows this one

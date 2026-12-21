@@ -43,6 +43,9 @@ export default function sync({ stage, phones }) {
   const chats = OWNERS.map(chat);
   chats.forEach((c, i) => set[i].screen.append(c.el));
 
+  const reset = () => chats.forEach((c) => { c.list.replaceChildren(); EARLIER.forEach((e) => c.add(e, true)); });
+  reset();
+
   let next = 0;
   let method = 0;
   let view;
@@ -139,11 +142,10 @@ export default function sync({ stage, phones }) {
     ms: [4200, 4400, 4900, 4300],
     size(v) { view = v; },
     enter() {
-      phones.main.screen.dataset.ui = "chat";
       set.forEach((p) => p.el.classList.add("sends"));
       next = 0;
-      chats.forEach((c) => { c.list.replaceChildren(); EARLIER.forEach((e) => c.add(e, true)); });
     },
+    place(t) { if (Math.abs(t) >= 1) reset(); },
     leave() { run.stop(); clear(); set.forEach((p) => p.el.classList.remove("sends")); },
     show(i) { method = i; run.play(); },
   };
