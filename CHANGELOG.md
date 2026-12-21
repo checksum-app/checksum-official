@@ -2,7 +2,7 @@
 
 Notable changes to Checksum, newest first. Versions follow [Semantic Versioning](https://semver.org).
 
-## Unreleased
+## 0.1.1 (2026-12-21)
 
 Fixes:
 
