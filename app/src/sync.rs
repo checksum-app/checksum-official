@@ -14,6 +14,9 @@
 //! by the replica (signature, permissions), so a bad peer can't forge anything.
 //! Checkpoints are not exchanged yet (not in the Rust port; see CLAUDE.md).
 //!
+//! The Bye also carries the payment ids people chose to share (see [crate::payid]): it comes
+//! after the entries, which say whose they are. Phones from before them skip the field.
+//!
 //! Bill photos (optional; both Hellos must say `pics`, so older phones never see the frames
 //! below and sync exactly as before):
 //!   both      -> Pics(keys it holds)…         on the peer's Hello
@@ -25,6 +28,7 @@
 //! Bye waits for both PicsDone.
 
 use crate::ledger::{invalid, is_key, DacError, Ledger};
+use crate::payid::PayId;
 use crate::photos::{PhotoFile, KEY_MAX};
 use serde::{Deserialize, Serialize};
 use serde_bytes::ByteBuf;
@@ -63,7 +67,7 @@ enum Msg {
     Have { ids: Vec<ByteBuf>, last: bool },
     Entries { items: Vec<(ByteBuf, ByteBuf)>, last: bool },
     /// Sent once entries went both ways, so `fp` is the sender's final state.
-    Bye { fp: String },
+    Bye { fp: String, #[serde(default, skip_serializing_if = "Vec::is_empty")] pay: Vec<PayId> },
     /// The photos the sender holds, by key.
     Pics { keys: Vec<String>, last: bool },
     /// Part of one photo: `data` goes at byte `at` of `total`.
@@ -316,7 +320,7 @@ impl SyncSession {
         if st.ready_for_bye() {
             st.sent_bye = true;
             let gid = st.group.clone().unwrap();
-            msgs.push(Msg::Bye { fp: self.ledger.lock().fingerprint(&gid)? });
+            msgs.push(self.bye(&gid)?);
         }
         let Phase::Open(tr) = &mut st.phase else { return Ok(vec![]) };
         msgs.iter().map(|m| seal(tr, m)).collect()
@@ -452,16 +456,22 @@ impl SyncSession {
                     st.got_entries = true;
                 }
             }
-            Msg::Bye { fp } => {
+            Msg::Bye { fp, pay } => {
+                self.ledger.lock().take_pay_ids(&gid, &pay)?;
                 st.got_bye = true;
                 st.peer_fp = fp;
             }
         }
         if st.ready_for_bye() {
             st.sent_bye = true;
-            out.push(Msg::Bye { fp: self.ledger.lock().fingerprint(&gid)? });
+            out.push(self.bye(&gid)?);
         }
         Ok(out)
+    }
+
+    fn bye(&self, gid: &str) -> Result<Msg, DacError> {
+        let inner = self.ledger.lock();
+        Ok(Msg::Bye { fp: inner.fingerprint(gid)?, pay: inner.pay_ids_to_send(gid)? })
     }
 
     /// Everything we hold that the peer didn't list, parents first, in frame-sized batches.
@@ -498,6 +508,7 @@ mod tests {
     enum OldMsg {
         Hello { v: u32, join: Option<JoinAsk>, #[serde(default)] who: Option<String> },
         Have { ids: Vec<ByteBuf>, last: bool },
+        Bye { fp: String },
     }
 
     #[test]
@@ -508,6 +519,12 @@ mod tests {
         let old = serde_ipld_dagcbor::to_vec(&OldMsg::Hello { v: PROTO, join: None, who: None }).unwrap();
         let Ok(Msg::Hello { pics, .. }) = serde_ipld_dagcbor::from_slice::<Msg>(&old) else { panic!("new phone can't read the old Hello") };
         assert!(!pics);
+        // ... and the Bye, with payment ids in it and without
+        let p = PayId { who: ByteBuf::from(vec![1; 32]), id: "asha@okbank".into(), at: 1, sig: ByteBuf::from(vec![2; 64]) };
+        let new = serde_ipld_dagcbor::to_vec(&Msg::Bye { fp: "f".into(), pay: vec![p] }).unwrap();
+        assert!(matches!(serde_ipld_dagcbor::from_slice::<OldMsg>(&new), Ok(OldMsg::Bye { fp }) if fp == "f"));
+        let old = serde_ipld_dagcbor::to_vec(&OldMsg::Bye { fp: "f".into() }).unwrap();
+        assert!(matches!(serde_ipld_dagcbor::from_slice::<Msg>(&old), Ok(Msg::Bye { pay, .. }) if pay.is_empty()));
         let _ = OldMsg::Have { ids: vec![], last: true };
     }
 }

@@ -27,8 +27,11 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
+import androidx.compose.material3.Switch
+import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
@@ -54,11 +57,13 @@ import app.dac.plugin.PaymentRequest
 import com.google.zxing.BarcodeFormat
 import com.google.zxing.EncodeHintType
 import com.google.zxing.qrcode.QRCodeWriter
+import kotlinx.coroutines.flow.MutableStateFlow
 
 /**
  * UPI payments: settle up through the UPI app already on the phone (Google Pay, PhonePe,
  * Paytm, BHIM, a bank's app), and the payment is recorded when it goes through. Being paid
- * shows a QR code with the amount in it. UPI IDs are kept on this phone only.
+ * shows a QR code with the amount in it. UPI IDs are kept on this phone, except the person's own
+ * if they choose to let their groups have it: then the others needn't type it.
  */
 object UpiPlugin : DacPlugin {
     override val id = "upi"
@@ -70,7 +75,8 @@ object UpiPlugin : DacPlugin {
         "Pay a friend what you owe in one tap, amount filled in",
         "Being paid? Show a QR code with the amount in it",
         "The payment is recorded once it goes through",
-        "Works with any UPI app. UPI IDs stay on this phone",
+        "Share your UPI ID with your groups if you like, so nobody has to type it",
+        "Works with any UPI app",
     )
 
     override fun unavailableReason(context: Context): String? = null
@@ -87,7 +93,14 @@ object UpiPlugin : DacPlugin {
     @Composable
     override fun Settings() {
         val context = LocalContext.current
-        VpaField("Your UPI ID", myVpa(context) ?: "") { v -> v?.let { save(context, "me", it) } }
+        MyVpa(context)
+    }
+
+    /** Removed: sharing goes off with it, so adding it again some day doesn't start that by itself. */
+    override fun switched(context: Context, on: Boolean) {
+        if (on || !Shared.on(context)) return
+        prefs(context).edit().putBoolean("share", false).apply()
+        Shared.publish(context)
     }
 
     override val paymentActions: List<PaymentAction> = listOf(UpiPay)
@@ -95,6 +108,16 @@ object UpiPlugin : DacPlugin {
 
 private fun prefs(context: Context) = context.getSharedPreferences("upi", Context.MODE_PRIVATE)
 private fun myVpa(context: Context) = prefs(context).getString("me", null)
+
+/** What this person's groups get: their own UPI ID, once they've switched that on. */
+private object Shared {
+    private var state: MutableStateFlow<String?>? = null
+    fun on(context: Context) = prefs(context).getBoolean("share", false)
+    @Synchronized fun flow(context: Context) = state ?: MutableStateFlow(now(context)).also { state = it }
+    private fun now(context: Context) = if (on(context)) myVpa(context) else null
+    /** Passes on what's chosen now. Called once the ID is finished: half of one can look whole ("raj@ok"). */
+    fun publish(context: Context) { flow(context).value = now(context) }
+}
 
 /** The UPI ID kept for the person being paid, in this group. */
 private fun vpaOf(context: Context, r: PaymentRequest) = prefs(context).getString("in:${r.groupId}:${r.to}", null)
@@ -126,6 +149,9 @@ private object UpiPay : PaymentAction {
     override val id = "upi-pay"
 
     override fun pays(request: PaymentRequest) = request.currency == "INR" && request.from == request.me && request.to != request.me
+
+    override val sharesIn = "INR"
+    override fun shared(context: Context) = Shared.flow(context)
 
     @Composable
     override fun Panel(request: PaymentRequest, onPaid: (note: String) -> Unit) {
@@ -167,8 +193,10 @@ private object UpiPay : PaymentAction {
 @Composable
 private fun PayPart(r: PaymentRequest, context: Context, onPaid: (String) -> Unit) {
     val c = LocalPluginColors.current
+    // their own word on it comes before what was typed here once
+    val shared = r.sharedId?.let(::vpaFrom)
     // what the field holds now: null while it isn't a UPI ID, so Pay never uses an older one
-    var vpa by remember(r.to) { mutableStateOf(vpaOf(context, r)) }
+    var vpa by remember(r.to, shared) { mutableStateOf(shared ?: vpaOf(context, r)) }
     var filled by remember(r.to) { mutableStateOf(0) }   // bumped when the offered one is taken
     // after the UPI app hands back: what it said, or a question when it said nothing
     // (about the payment that was sent: with someone else picked, or another amount typed, a Yes
@@ -184,14 +212,22 @@ private fun PayPart(r: PaymentRequest, context: Context, onPaid: (String) -> Uni
             else -> { ask = true; outcome = if (answer.status == UpiResult.Status.PENDING) "Your UPI app says it's still processing." else null }
         }
     }
-    key(r.to, filled) {
-        VpaField("${r.to}'s UPI ID", vpaOf(context, r) ?: "") { v ->
+    key(r.to, shared, filled) {
+        VpaField("${r.to}'s UPI ID", shared ?: vpaOf(context, r) ?: "") { v ->
             vpa = v?.takeIf { it.isNotEmpty() }
-            v?.let { saveVpa(context, r, it) }
+            // (typed over a shared one: for this payment only)
+            if (shared == null) v?.let { saveVpa(context, r, it) }
         }
     }
+    if (shared != null) {
+        if (vpa == shared) Text("${r.to} shared this with the group.", style = MaterialTheme.typography.bodySmall, color = c.muted)
+        else QuietButton("Use the one ${r.to} shared", Modifier.fillMaxWidth()) { vpa = shared; filled++ }
+    }
     val elsewhere = remember(r.to) { vpaElsewhere(context, r) }
-    if (vpa == null && elsewhere != null) {
+    if (shared == null && vpa == null && elsewhere == null) {
+        Text("If ${r.to} shares theirs in Checksum, it fills in by itself.", style = MaterialTheme.typography.bodySmall, color = c.muted)
+    }
+    if (shared == null && vpa == null && elsewhere != null) {
         QuietButton("Use $elsewhere", Modifier.fillMaxWidth()) { saveVpa(context, r, elsewhere); vpa = elsewhere; filled++ }
         Text("Last used for someone called ${r.to}. Check it's the same person.", style = MaterialTheme.typography.bodySmall, color = c.muted)
     }
@@ -221,10 +257,7 @@ private fun PayPart(r: PaymentRequest, context: Context, onPaid: (String) -> Uni
 private fun ReceivePart(r: PaymentRequest, context: Context, onPaid: (String) -> Unit) {
     val c = LocalPluginColors.current
     var current by remember { mutableStateOf(myVpa(context)) }
-    VpaField("Your UPI ID", myVpa(context) ?: "") { v ->
-        current = v?.takeIf { it.isNotEmpty() }
-        v?.let { save(context, "me", it) }
-    }
+    MyVpa(context) { current = it }
     val mine = current ?: return
     val link = payLink(mine, r.me, r.amount?.takeIf { it > 0 }, "Checksum: ${r.groupName}")
     val qr = remember(link) { qrBitmap(link, 720) }
@@ -240,6 +273,38 @@ private fun ReceivePart(r: PaymentRequest, context: Context, onPaid: (String) ->
     }
     val known = (r.amount ?: 0L) > 0
     PrimaryButton(if (known) "I've received it" else "Enter the amount to record it", known) { onPaid("UPI") }
+}
+
+/** The person's own UPI ID, and whether their groups get it. [onChange]: the ID in the field, null while there's none. */
+@Composable
+private fun MyVpa(context: Context, onChange: (String?) -> Unit = {}) {
+    val c = LocalPluginColors.current
+    var mine by remember { mutableStateOf(myVpa(context)) }
+    var share by remember { mutableStateOf(Shared.on(context)) }
+    // (an ID changed here goes to the groups on leaving, when it's finished)
+    DisposableEffect(Unit) { onDispose { Shared.publish(context) } }
+    VpaField("Your UPI ID", mine ?: "") { v ->
+        mine = v?.takeIf { it.isNotEmpty() }
+        v?.let { save(context, "me", it) }
+        onChange(mine)
+    }
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Column(Modifier.weight(1f)) {
+            Text("Share it with my groups", style = MaterialTheme.typography.titleSmall, color = c.ink)
+            Text(
+                if (mine == null) "Add your UPI ID first."
+                else "Everyone in your rupee groups can pay you without typing it. Turn this off to take it back.",
+                style = MaterialTheme.typography.bodySmall, color = c.muted,
+            )
+        }
+        Spacer(Modifier.width(12.dp))
+        Switch(
+            share && mine != null,
+            { on -> share = on; prefs(context).edit().putBoolean("share", on).apply(); Shared.publish(context) },
+            enabled = mine != null,
+            colors = SwitchDefaults.colors(checkedTrackColor = c.brandFill, checkedThumbColor = c.onBrand, uncheckedTrackColor = c.cardAlt, uncheckedThumbColor = c.muted, uncheckedBorderColor = c.muted),
+        )
+    }
 }
 
 /**

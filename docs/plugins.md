@@ -34,7 +34,7 @@ and offers any of four kinds of help:
 | Kind | What the app does with it |
 |---|---|
 | `ExpenseSource` | Shown as an action on the Add expense screen ("Scan receipt"). It reports progress, then hands back an `ExpenseDraft`: a proposed expense in integer minor units. The app fills in its form with it; the person checks it and saves. |
-| `PaymentAction` | Draws its own panel on the payment screen, and says whether it can send this payment (`pays`). When the money has moved, it calls `onPaid` with a note, and the app records the payment. |
+| `PaymentAction` | Draws its own panel on the payment screen, and says whether it can send this payment (`pays`). It can also offer an ID for the person's groups to pay them at (`shared`), which the app passes on for as long as they want it to. When the money has moved, it calls `onPaid` with a note, and the app records the payment. |
 | `SyncCarrier` | Keeps and fetches one opaque file per group (already sealed with the group's key). Reading, checking and merging it is the app's job. |
 | `GroupSource` | Reads another app's export into plain `GroupDraft`s. The app shows them with their balances and makes the groups, all or nothing. |
 

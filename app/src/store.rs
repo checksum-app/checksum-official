@@ -3,9 +3,11 @@
 //! anything queueing. The body is the canonical CBOR of the 8 signed fields; the id is
 //! recomputed on load, never trusted from disk.
 
+use crate::payid::PayId;
 use ledger_core::replica::Envelope;
 use ledger_core::{canon, entry_id, Entry};
 use rusqlite::{params, Connection, OptionalExtension};
+use serde_bytes::ByteBuf;
 use std::collections::HashMap;
 
 pub struct GroupRow {
@@ -181,6 +183,18 @@ impl Store {
                     peer TEXT NOT NULL, heads TEXT NOT NULL,
                     PRIMARY KEY(group_id, peer));
                  PRAGMA user_version = 9;
+                 COMMIT;",
+            )?;
+        }
+        if v < 10 {
+            // where people say they can be paid (see crate::payid): each phone's latest word
+            self.conn.execute_batch(
+                "BEGIN;
+                 CREATE TABLE pay_ids(
+                    group_id TEXT NOT NULL REFERENCES groups(id) ON DELETE CASCADE,
+                    who BLOB NOT NULL, id TEXT NOT NULL, at_ms INTEGER NOT NULL, sig BLOB NOT NULL,
+                    PRIMARY KEY(group_id, who));
+                 PRAGMA user_version = 10;
                  COMMIT;",
             )?;
         }
@@ -360,6 +374,22 @@ impl Store {
             "INSERT INTO peer_heads(group_id, peer, heads) VALUES (?1, ?2, ?3)
              ON CONFLICT(group_id, peer) DO UPDATE SET heads = excluded.heads",
             params![group, peer, heads.join(" ")],
+        )?;
+        Ok(())
+    }
+
+    pub fn pay_ids(&self, group: &str) -> rusqlite::Result<Vec<PayId>> {
+        let mut st = self.conn.prepare("SELECT who, id, at_ms, sig FROM pay_ids WHERE group_id = ?1 ORDER BY who")?;
+        let rows = st.query_map([group], |r| {
+            Ok(PayId { who: ByteBuf::from(r.get::<_, Vec<u8>>(0)?), id: r.get(1)?, at: r.get(2)?, sig: ByteBuf::from(r.get::<_, Vec<u8>>(3)?) })
+        })?;
+        rows.collect()
+    }
+
+    pub fn set_pay_id(&self, group: &str, p: &PayId) -> rusqlite::Result<()> {
+        self.conn.execute(
+            "INSERT OR REPLACE INTO pay_ids(group_id, who, id, at_ms, sig) VALUES (?1, ?2, ?3, ?4, ?5)",
+            params![group, p.who.as_slice(), p.id, p.at, p.sig.as_slice()],
         )?;
         Ok(())
     }

@@ -6,7 +6,10 @@ import androidx.work.Configuration
 import app.dac.sync.CloudSync
 import app.dac.sync.SyncManager
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.SupervisorJob
 import app.dac.ui.Faces
 import app.dac.ui.Look
 import app.dac.ui.Looks
@@ -15,7 +18,13 @@ import app.dac.ui.lookForTheme
 import app.dac.ui.troubleFor
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import uniffi.dac.DacException
 import uniffi.dac.Ledger
@@ -202,9 +211,33 @@ class DacApp : Application(), Configuration.Provider {
         repo = Repo(ledger)
         sync = SyncManager(this, repo)
         cloud = CloudSync(this, repo)
+        keepPayIds()
         trouble.value = null
         return true
     }
+
+    /**
+     * Gives the groups the payment ID this person chose to share, and takes it back when they stop
+     * or remove the plugin. Looked at again on every change: a group just made or joined gets it too.
+     */
+    @OptIn(ExperimentalCoroutinesApi::class)
+    private fun keepPayIds() {
+        val (repo, plugins) = repo to plugins
+        scope.launch {
+            plugins.on
+                .flatMapLatest { on ->
+                    val a = plugins.paymentActions(on).firstOrNull { it.sharesIn != null }
+                    a?.shared(this@DacApp)?.map { it.orEmpty() to a.sharesIn.orEmpty() } ?: flowOf("" to "")
+                }
+                .combine(repo.version) { mine, _ -> mine }
+                .collectLatest { (id, currency) ->
+                    val changed = repo.readOrNull { it.sharePayId(id, currency) } ?: 0u
+                    if (changed > 0u) repo.changed(push = true)
+                }
+        }
+    }
+
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
 }
 
 /**

@@ -5,6 +5,8 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.flowOf
 
 /*
  * The plugin contract.
@@ -115,6 +117,8 @@ data class PaymentRequest(
     val groupName: String,
     /** The group on this phone: people in different groups can share a name. */
     val groupId: String = "",
+    /** Where [to] says they can be paid, if they let the group have it (see [PaymentAction.shared]). */
+    val sharedId: String? = null,
 )
 
 /**
@@ -127,6 +131,16 @@ interface PaymentAction {
 
     /** Whether the person using this phone can send this payment from here: recording it then comes second. */
     fun pays(request: PaymentRequest): Boolean = false
+
+    /** The currency (ISO 4217) this pays in, when people can let their groups have an ID to be paid at. */
+    val sharesIn: String? get() = null
+
+    /**
+     * The ID the person using this phone lets their groups have, now and whenever it changes; null
+     * while they don't. The app passes it to the groups kept in [sharesIn], signed as theirs, and
+     * takes it back when it's gone or the plugin is off.
+     */
+    fun shared(context: Context): Flow<String?> = flowOf(null)
 
     @Composable
     fun Panel(request: PaymentRequest, onPaid: (note: String) -> Unit)

@@ -159,9 +159,13 @@ fun PaymentScreen(gid: String, obj: String?, from0: String?, to0: String?, amoun
     fun close() { if (!saving) { if (touched) { keyboard?.hide(); leaving = true } else done() } }
     BackHandler(enabled = touched || saving) { close() }
 
+    // where people here let themselves be paid (read again when a sync brings one in)
+    val payIds by produceState(emptyMap<String, String>(), gid, v) {
+        value = repo.readOrNull { l -> l.payIds(gid).associate { it.name to it.id } } ?: value
+    }
     // what the payment plugins are asked about, once it's known that this phone can record it
     val request = if (!editing && allowed == true && currency.isNotEmpty() && from.isNotEmpty() && to.isNotEmpty() && from != to)
-        PaymentRequest(from, to, me, amount, currency, groupName, gid) else null
+        PaymentRequest(from, to, me, amount, currency, groupName, gid, payIds[to]) else null
     val payHere = request != null && payActions.any { it.pays(request) }
 
     /** Records it; [withNote] is what's typed, or what a plugin says (a UPI app's reference). */
@@ -288,7 +292,8 @@ fun PaymentScreen(gid: String, obj: String?, from0: String?, to0: String?, amoun
                         modifier = Modifier.fillMaxWidth().onFocusChanged { if (it.isFocused) padOpen = false },
                     )
                 }
-                if (request != null && !payHere) Text(
+                // (not under a plugin's own way of being paid, a QR code to scan: there money does move)
+                if (request != null && !payHere && (to != me || payActions.isEmpty())) Text(
                     (if (from == me) "This records a payment you've already made. No money moves."
                     else "This records a payment $from has already made, on their behalf. No money moves.") +
                         if (from == me && currency == "INR" && payActions.isEmpty()) " To pay from here, add UPI payments in Settings, Plugin store." else "",

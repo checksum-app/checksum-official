@@ -50,7 +50,10 @@ Plugins are off until you turn them on.
 - **Receipt scanner**: reads the bill on your phone, offline. Nothing is uploaded or logged. The
   photo is kept with the expense if you save it.
 - **UPI payments**: opens your own UPI app with the amount filled in. UPI IDs you enter stay on
-  your phone. Your PIN and bank details are only ever in your UPI app.
+  your phone, unless you switch on **Share it with my groups**: then your own ID, and only that, goes
+  to everyone in your rupee groups, encrypted like the rest and signed by your phone so nobody can
+  swap in another. Switch it off, or remove the plugin, and it's taken off their phones the next
+  time they sync (someone may have noted it down by then). Your PIN and bank details are only ever in your UPI app.
 - **Cloud file sync**: uses a file in your own cloud storage, through Android's file picker. Checksum
   never signs in to your cloud account.
 - **Splitwise import**: reads the spreadsheet you exported, on your phone. It goes nowhere else.

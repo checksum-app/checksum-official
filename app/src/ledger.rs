@@ -1671,7 +1671,7 @@ mod tests {
         let key = "a".repeat(64);
         {
             let c = rusqlite::Connection::open(dir.path().join("a.db")).unwrap();
-            c.execute_batch("ALTER TABLE join_requests DROP COLUMN dismissed; DROP TABLE peer_heads; PRAGMA user_version = 7;").unwrap();
+            c.execute_batch("ALTER TABLE join_requests DROP COLUMN dismissed; DROP TABLE peer_heads; DROP TABLE pay_ids; PRAGMA user_version = 7;").unwrap();
             c.execute("INSERT INTO join_requests(group_id, key, name, at_ms) VALUES (?1, ?2, 'bala', 5)", [&gid, &key]).unwrap();
         }
         let l = temp_ledger(&dir, "a.db");

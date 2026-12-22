@@ -15,6 +15,7 @@
 //! across an animated QR code by the app, so no file or network is needed at all.
 
 use crate::ledger::{invalid, now_ms, DacError, Inner, Ledger};
+use crate::payid::PayId;
 use crate::store::SyncRow;
 use crate::sync::{tag, JoinAsk};
 use base64::{engine::general_purpose::URL_SAFE_NO_PAD, Engine};
@@ -46,6 +47,9 @@ struct Bundle {
     /// (Phones from before receipts skip the field, and leave it out when they write.)
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     seen: Vec<Seen>,
+    /// The payment ids people chose to share (see [crate::payid]).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pay: Vec<PayId>,
 }
 
 /// A receipt in a cloud file: phone [who] (its device key) held the history with fingerprint
@@ -78,7 +82,8 @@ pub struct ImportSummary {
     pub same: bool,
     /// The file carried a join request (only the creator's phone keeps those).
     pub asked: bool,
-    /// Cloud files: how many other phones turned out to hold more than was known here.
+    /// Cloud files: how many other phones turned out to hold more than was known here, and how
+    /// many payment ids were new.
     pub seen: u32,
 }
 
@@ -160,6 +165,7 @@ impl Ledger {
             fp,
             entries: g.replica.envelopes().into_iter().map(wire).collect(),
             seen: vec![],
+            pay: inner.pay_ids_to_send(gid)?,
         };
         Ok((g.row.secret, bundle))
     }
@@ -195,6 +201,7 @@ impl Ledger {
         let entries: Vec<Envelope> = b.entries.iter().filter_map(|(x, y)| crate::store::from_wire(x, y)).collect();
         let in_file: HashSet<String> = entries.iter().map(|e| e.id.clone()).collect();
         let received = inner.receive(&gid, entries)?;
+        let (paid_at, pay_all) = inner.take_pay_ids(&gid, &b.pay)?;
         let who = (b.who.len() == 64).then_some(b.who.as_str());
         let fp = inner.fingerprint(&gid)?;
         // Our own last write read back (a shared cloud file) isn't a sync with anyone.
@@ -221,10 +228,11 @@ impl Ledger {
         if via == "cloud" {
             let me = inner.group(&gid)?.pk.clone();
             (seen, current) = inner.take_receipts(&gid, &me, who.unwrap_or(""), &fp, b.seen)?;
-            seen += more as u32;
+            seen += more as u32 + paid_at;
         }
-        // (a cloud file without this phone's receipt as it stands now gets one: written back)
-        Ok(ImportSummary { group_id: gid, group_name, from_name, received, same: same && (current || extra), asked, seen })
+        // (a cloud file without this phone's receipt as it stands now, or without a payment id
+        // someone shared, gets it: written back)
+        Ok(ImportSummary { group_id: gid, group_name, from_name, received, same: same && ((current && pay_all) || extra), asked, seen })
     }
 }
 
@@ -417,7 +425,7 @@ mod tests {
             entries: Vec<(ByteBuf, ByteBuf)>,
         }
         let seen = vec![Seen { who: "a".repeat(64), name: "asha".into(), fp: "f".into(), at: 1, heads: vec![] }];
-        let new = Bundle { who: "a".repeat(64), name: "asha".into(), join: None, fp: "f".into(), entries: vec![], seen };
+        let new = Bundle { who: "a".repeat(64), name: "asha".into(), join: None, fp: "f".into(), entries: vec![], seen, pay: vec![] };
         let old: Old = serde_ipld_dagcbor::from_slice(&serde_ipld_dagcbor::to_vec(&new).unwrap()).unwrap();
         assert_eq!(old.name, "asha");
         let back: Bundle = serde_ipld_dagcbor::from_slice(&serde_ipld_dagcbor::to_vec(&old).unwrap()).unwrap();

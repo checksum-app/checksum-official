@@ -7,6 +7,7 @@ pub mod bundle;
 pub mod codes;
 pub mod ledger;
 pub mod money;
+pub mod payid;
 pub mod photos;
 pub mod store;
 pub mod sync;

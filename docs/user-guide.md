@@ -116,9 +116,14 @@ for people without the app, by the group's creator).
 
 **Paying through UPI.** With the UPI plugin on, the payment screen offers to open your own UPI
 app with the amount filled in, and records the payment once it goes through. Only the person
-paying needs the plugin. UPI IDs aren't shared with the group: you type the other person's, and
-your phone remembers it. **Already paid? Record**, at the bottom, only writes down a payment you
-made some other way. If you're the one being paid, you can show a QR code with the amount in it.
+paying needs the plugin: you type the other person's UPI ID once, and your phone remembers it.
+**Already paid? Record**, at the bottom, only writes down a payment you made some other way. If
+you're the one being paid, you can show a QR code with the amount in it.
+
+**Sharing your UPI ID.** So that nobody has to type yours, add it in **Settings, Plugin store,
+UPI payments** and switch on **Share it with my groups**. Everyone in your rupee groups gets it
+the next time you sync, and it's filled in when they pay you. Change it there and they get the
+new one; switch it off and it's taken back.
 
 **Statements.** From anyone's ledger, **Share statement** makes a PDF of what they owe and are
 owed in the group, with the expenses behind it.
@@ -208,7 +213,7 @@ them on. Each one runs on your phone and sends nothing anywhere you haven't chos
   on your phone, offline, checks the bill's own arithmetic, and tells you if the items don't add
   up to the total. Nothing is saved until you tap Save.
 - **UPI payments**: settle up through any UPI app on your phone (see above). UPI IDs stay on your
-  phone; your PIN and bank details never touch Checksum.
+  phone unless you choose to share yours; your PIN and bank details never touch Checksum.
 - **Cloud file sync**: sync a group over the internet through a file in your own cloud storage
   (see above).
 - **Splitwise import**: in Splitwise, export a group as a spreadsheet. In Checksum, **Settings,

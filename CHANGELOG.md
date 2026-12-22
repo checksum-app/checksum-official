@@ -4,6 +4,12 @@ Notable changes to Checksum, newest first. Versions follow [Semantic Versioning]
 
 ## Unreleased
 
+Added:
+
+- Share your UPI ID with your groups, if you like: a switch in the UPI plugin, off to begin with.
+  It's then filled in for whoever pays you. It travels with a sync, signed by your phone, and is
+  never part of the group's history: change it or switch it off, and it's replaced or taken back.
+
 Fixes:
 
 - The payment screen no longer looks as if its bottom button sends money. Pay with UPI comes first,

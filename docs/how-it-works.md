@@ -120,6 +120,11 @@ A sync session is the same whatever carries it: Wi-Fi, Bluetooth, a file or a cl
 4. **Agreeing.** Each side ends with a fingerprint of its ledger. When both match and nothing has
    changed since, the app shows that member as in sync with you.
 
+**Payment IDs** people choose to share travel with that last step, beside the ledger rather than in
+it, because the ledger is for good and these can be changed or taken back. Each is signed by its
+owner's device key together with the group and the time. A phone keeps the newest from each member
+and passes it on, so nobody can put their own ID in someone else's place or bring back an old one.
+
 **Nearby phones** find each other with a UDP broadcast beacon on the local network, with mDNS as
 a fallback, or a QR code when the network blocks both. Sessions run over TCP.
 
