@@ -45,9 +45,12 @@ import uniffi.dac.DacException
  * entries and puts them back on its next round. The file is the ledger's encrypted updates
  * file in a small length-prefixed wrapper; the carrier never sees inside it.
  *
+ * Receipts: every phone that reads the file adds its word on what it now holds and writes it
+ * back (once), so whoever made a change sees who has it (the People tab's "up to date with you").
+ *
  * When: a moment after anything changes here; on opening the app or a group; on "Sync now";
  * while the app is open, a cheap "has the file changed?" check every few seconds (a full read
- * only when it did, or every minute regardless); and about every 15 minutes in the
+ * only when it did, or every half a minute regardless); and about every 15 minutes in the
  * background (WorkManager), if the carrier allows it.
  */
 class CloudSync(private val app: DacApp, private val repo: Repo) {
@@ -67,6 +70,12 @@ class CloudSync(private val app: DacApp, private val repo: Repo) {
         val lastGot: Int = 0,
         val lastFrom: String? = null,
         val lastGotMs: Long = 0,
+        /** The last round went out over a metered network (mobile data): the cloud app may hold it for Wi-Fi. */
+        val metered: Boolean = false,
+        /** Something here isn't in the file yet. */
+        val pending: Boolean = false,
+        /** When this phone last wrote to the file (0: not since it was linked). */
+        val lastWriteMs: Long = 0,
     )
 
     private val prefs = app.getSharedPreferences("cloud", Context.MODE_PRIVATE)
@@ -87,11 +96,11 @@ class CloudSync(private val app: DacApp, private val repo: Repo) {
     val state: StateFlow<Map<String, GroupCloud>> = _state
 
     init {
-        dirty += _state.value.keys
+        pend(_state.value.keys)
         // A moment after anything changes (a local write, or news from a nearby phone), pass it on.
         scope.launch {
             repo.pushes.drop(1).conflate().collect {
-                dirty += _state.value.keys
+                pend(_state.value.keys)
                 delay(1_500)
                 if (_state.value.isNotEmpty()) syncAll()
             }
@@ -134,10 +143,11 @@ class CloudSync(private val app: DacApp, private val repo: Repo) {
                 .putString("name:$owner", info.name)
                 .putString("place:$owner", info.place)
                 .remove("ok:$owner")
+                .remove("w:$owner")
                 .apply()
             _state.update { it + (owner to GroupCloud(Link(carrierId, link), info.name, info.place, 0, null)) }
             forget(owner)
-            dirty += owner
+            pend(listOf(owner))
             schedule()
             runCatching { syncGroup(owner) }
             Result.success(owner)
@@ -151,7 +161,7 @@ class CloudSync(private val app: DacApp, private val repo: Repo) {
     fun unlink(gid: String) {
         val g = _state.value[gid] ?: return
         carrier(g.link.carrier)?.release(app, g.link.link)
-        prefs.edit().remove("g:$gid").remove("name:$gid").remove("place:$gid").remove("ok:$gid").apply()
+        prefs.edit().remove("g:$gid").remove("name:$gid").remove("place:$gid").remove("ok:$gid").remove("w:$gid").apply()
         _state.update { it - gid }
         forget(gid)
         schedule()
@@ -191,7 +201,7 @@ class CloudSync(private val app: DacApp, private val repo: Repo) {
         if (!force && gid !in dirty) {
             val v = runCatching { c.version(app, g.link.link) }.getOrNull()
             val since = now - (lastFull[gid] ?: 0)
-            val unchanged = if (v != null) v == seen[gid] && since < 60_000 else since < 30_000
+            val unchanged = since < 30_000 && (v == null || v == seen[gid])
             if (unchanged) {
                 // (back online with nothing to do: "no internet" comes off all the same)
                 if (g.offline) set(gid) { it.copy(offline = false) }
@@ -225,8 +235,9 @@ class CloudSync(private val app: DacApp, private val repo: Repo) {
                             repo.changed(push = true)
                             app.sync.note("${s.groupName}: got $got from ${s.fromName} through the cloud")
                             set(gid) { it.copy(lastGot = got, lastFrom = s.fromName, lastGotMs = now) }
-                        } else if (s.asked || now - (lastUi[gid] ?: 0) > 60_000) {
-                            // a join request to show, or just a fresher "synced" time: reload screens, at most once a minute
+                        } else if (s.asked || s.seen > 0u || now - (lastUi[gid] ?: 0) > 60_000) {
+                            // a join request or news of who has what to show, or just a fresher "synced" time:
+                            // reload screens (for the time alone, at most once a minute)
                             lastUi[gid] = now
                             repo.changed(push = false)
                         }
@@ -247,25 +258,38 @@ class CloudSync(private val app: DacApp, private val repo: Repo) {
                     pics = repo.read { it.sealPhotos(gid, files) }
                 }
             }
+            var wrote = 0L
             if (write) {
-                val mine = repo.read { it.exportUpdates(gid) }
+                val mine = repo.read { it.exportCloud(gid) }
                 // a phone with sharing off passes the group's photos on untouched
                 c.write(app, g.link.link, wrap(mine, pics))
+                wrote = System.currentTimeMillis()
             }
             lastFull[gid] = System.currentTimeMillis()
             runCatching { c.version(app, g.link.link) }.getOrNull()?.let { seen[gid] = it } ?: seen.remove(gid)
             val done = System.currentTimeMillis()
-            prefs.edit().putLong("ok:$gid", done).apply()
-            set(gid) { it.copy(lastOkMs = done, error = null, busy = false, offline = false) }
+            prefs.edit().putLong("ok:$gid", done).also { if (wrote > 0) it.putLong("w:$gid", wrote) }.apply()
+            // (a change made while this round ran is still to go)
+            set(gid) {
+                it.copy(
+                    lastOkMs = done, error = null, busy = false, offline = false, metered = metered(),
+                    pending = gid in dirty, lastWriteMs = if (wrote > 0) wrote else it.lastWriteMs,
+                )
+            }
             got
         } catch (e: CancellationException) {
             // the app left the screen mid-round: not a failure to show, the next round carries on
-            dirty += gid
+            pend(listOf(gid))
             set(gid) { it.copy(busy = false) }
             throw e
         } catch (e: Exception) {
-            dirty += gid
+            pend(listOf(gid))
             val m = message(e)
+            // a new failure goes in the Sync screen's Recent list too, also when it came up in the background
+            if (g.error != m) {
+                val group = runCatching { repo.read { l -> l.groups().firstOrNull { it.id == gid }?.name } }.getOrNull()
+                app.sync.note("${group ?: "A group"}: couldn't sync through the cloud file. $m")
+            }
             set(gid) { it.copy(error = m, busy = false, offline = false) }
             throw Exception(m, e)
         }
@@ -316,13 +340,19 @@ class CloudSync(private val app: DacApp, private val repo: Repo) {
             while (isActive) {
                 if (_state.value.isNotEmpty()) syncAll(force = first)
                 first = false
-                delay(15_000)
+                delay(5_000)
             }
         }
     }
 
     private fun forget(gid: String) {
         seen.remove(gid); lastFull.remove(gid); lastTry.remove(gid); lastUi.remove(gid); dirty.remove(gid)
+    }
+
+    /** Something in [gids] isn't in their files yet: the next round must be a full one. */
+    private fun pend(gids: Collection<String>) {
+        dirty += gids
+        _state.update { m -> m.mapValues { (k, v) -> if (k in gids && !v.pending) v.copy(pending = true) else v } }
     }
 
     private fun set(gid: String, f: (GroupCloud) -> GroupCloud) =
@@ -332,13 +362,20 @@ class CloudSync(private val app: DacApp, private val repo: Repo) {
         prefs.all.keys.filter { it.startsWith("g:") }.mapNotNull { k ->
             val gid = k.removePrefix("g:")
             val (carrier, link) = prefs.getString(k, null)?.split("\n", limit = 2)?.takeIf { it.size == 2 } ?: return@mapNotNull null
-            gid to GroupCloud(Link(carrier, link), prefs.getString("name:$gid", null), prefs.getString("place:$gid", null), prefs.getLong("ok:$gid", 0), null)
+            gid to GroupCloud(
+                Link(carrier, link), prefs.getString("name:$gid", null), prefs.getString("place:$gid", null), prefs.getLong("ok:$gid", 0), null,
+                lastWriteMs = prefs.getLong("w:$gid", 0),
+            )
         }.toMap()
 
     private fun online(): Boolean = runCatching {
         val cm = app.getSystemService(ConnectivityManager::class.java)
         cm.getNetworkCapabilities(cm.activeNetwork)?.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET) == true
     }.getOrDefault(true)
+
+    private fun metered(): Boolean = runCatching {
+        app.getSystemService(ConnectivityManager::class.java).isActiveNetworkMetered
+    }.getOrDefault(false)
 
     private fun isUpdates(b: ByteArray) = b.size >= 5 && String(b, 0, 5, Charsets.US_ASCII).let { it == "DACX2" || it == "DACX1" }
 

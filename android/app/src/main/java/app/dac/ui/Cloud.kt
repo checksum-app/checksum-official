@@ -41,6 +41,7 @@ import kotlinx.coroutines.MainScope
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.launch
 import uniffi.dac.GroupDetail
+import uniffi.dac.SyncStatus
 
 /*
  * Cloud file sync on screen: the "Sync over the internet?" card on a group, the Cloud file
@@ -174,8 +175,46 @@ fun CloudPrompt(gid: String, d: GroupDetail) {
     var hidden by remember(gid) { mutableStateOf(cloud.promptHidden(gid)) }
     // also for someone not let in yet: their join request can travel through the file (unless the
     // name they asked for is taken, when waiting won't get them in)
-    if (!on || hidden || gid in state || d.summary.nameTaken != null) return
+    if (!on) return
+    // linked: nothing to show while it works, and the trouble when it doesn't
+    state[gid]?.let { g -> if (g.error != null && !g.busy) CloudTrouble(gid, g); return }
+    if (hidden || d.summary.nameTaken != null) return
     CloudSetup(gid, d, prompt = true) { cloud.hidePrompt(gid); hidden = true }
+}
+
+/** On the group screen: its cloud file stopped working, and this phone's changes may not be in it. */
+@Composable
+private fun CloudTrouble(gid: String, g: CloudSync.GroupCloud) {
+    val cloud = rememberCloud()
+    val snack = LocalSnackbar.current
+    val haptics = rememberHaptics()
+    val scope = rememberCoroutineScope()
+    val (_, icon) = rememberCloudIcon()
+    Panel {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            CloudBadge(icon, false)
+            Spacer(Modifier.width(12.dp))
+            Column(Modifier.weight(1f)) {
+                Text("Cloud sync isn't working", style = MaterialTheme.typography.titleSmall, color = Warn)
+                Text(
+                    g.error + if (g.pending) " Your latest changes aren't in the file yet." else "",
+                    style = MaterialTheme.typography.bodySmall, color = Muted,
+                )
+            }
+        }
+        Spacer(Modifier.height(10.dp))
+        Pills {
+            Pill("Try again", filled = true) {
+                scope.launch {
+                    val round = runCatching { cloud.syncGroup(gid) }
+                    ensureActive()
+                    val now = cloud.linkOf(gid)
+                    if (round.isFailure || now?.error != null || now?.offline == true) haptics.reject() else haptics.confirm()
+                    snack.showSnackbar(round.fold({ cloud.outcome(gid, it).replaceFirstChar { c -> c.uppercase() } }, { it.message ?: "Couldn't sync" }))
+                }
+            }
+        }
+    }
 }
 
 /** The People tab's Cloud file panel: set it up, or how it's going. */
@@ -207,7 +246,7 @@ fun CloudPanel(gid: String, d: GroupDetail) {
             }
         }
         Spacer(Modifier.height(10.dp))
-        StatusLine(g)
+        StatusLine(g, d)
         Spacer(Modifier.height(8.dp))
         Pills {
             Pill(if (g.busy) "Syncing…" else "Sync now") {
@@ -290,7 +329,8 @@ private fun CloudSetup(gid: String, d: GroupDetail, prompt: Boolean, dismiss: ((
 
 /** The Sync screen's section: every linked group, and linking a file picked from anywhere. */
 @Composable
-fun CloudSection(names: Map<String, String>) {
+fun CloudSection(groups: List<GroupDetail>) {
+    val names = groups.associate { it.summary.id to it.summary.name }
     val cloud = rememberCloud()
     val state by cloud.state.collectAsState()
     val (on, icon) = rememberCloudIcon()
@@ -322,7 +362,7 @@ fun CloudSection(names: Map<String, String>) {
                     Spacer(Modifier.width(12.dp))
                     Column(Modifier.weight(1f)) {
                         Text(names[gid] ?: "A group", style = MaterialTheme.typography.titleSmall)
-                        StatusLine(g)
+                        StatusLine(g, groups.firstOrNull { it.summary.id == gid })
                     }
                 }
             }
@@ -352,18 +392,44 @@ fun CloudSection(names: Map<String, String>) {
     }
 }
 
+/**
+ * How a group's cloud file is going: whether this phone's changes are in it (or why not), and,
+ * given the group [d], who is up to date with this phone (their receipts come back through the file).
+ */
 @Composable
-private fun StatusLine(g: CloudSync.GroupCloud) {
+private fun StatusLine(g: CloudSync.GroupCloud, d: GroupDetail?) {
+    val written = if (g.lastWriteMs > 0) ", saved ${ago(g.lastWriteMs)}" else ""
     val (text, color) = when {
         g.busy -> "Syncing…" to Muted
+        g.error != null -> (g.error + if (g.pending) " Your latest changes aren't in the file yet." else "") to Warn
+        g.offline && g.pending -> "No internet. Your latest changes go into the file once you're back online" to Warn
         g.offline -> "Waiting for internet${if (g.lastOkMs > 0) ". Last synced ${ago(g.lastOkMs)}" else ""}" to Muted
-        g.error != null -> g.error to Warn
-        g.lastOkMs > 0 && g.lastFrom != null && g.lastGotMs > 0 ->
-            "Synced ${ago(g.lastOkMs)}. Latest: ${g.lastGot} ${if (g.lastGot == 1) "change" else "changes"} from ${g.lastFrom}, ${ago(g.lastGotMs)}" to Muted
-        g.lastOkMs > 0 -> "Synced ${ago(g.lastOkMs)}. Checks by itself while the app is open" to Muted
+        g.pending -> "Your latest changes go into the file in a moment" to Muted
+        g.lastOkMs > 0 -> "Your changes are in the file$written. Checked ${ago(g.lastOkMs)}" to Muted
         else -> "Not synced yet" to Faint
     }
     Text(text, style = MaterialTheme.typography.bodySmall, color = color)
+    if (g.lastFrom != null && g.lastGotMs > 0) Text(
+        "Latest in: ${g.lastGot} ${if (g.lastGot == 1) "change" else "changes"} from ${g.lastFrom}, ${ago(g.lastGotMs)}",
+        style = MaterialTheme.typography.bodySmall, color = Muted,
+    )
+    if (d == null || g.lastOkMs == 0L) return
+    val gone = d.members.filter { it.removed }.map { it.name }.toSet()
+    val (have, behind) = d.peers.filter { it.status != SyncStatus.ME && it.name !in gone }.partition { it.status == SyncStatus.IN_SYNC }
+    if (have.isNotEmpty()) Text(
+        "Up to date with you: " + have.joinToString { "${it.name} (${ago(it.lastMs)})" },
+        style = MaterialTheme.typography.bodySmall, color = Brand, modifier = Modifier.padding(top = 4.dp),
+    )
+    if (behind.isEmpty()) return
+    Text(
+        "Not yet: ${behind.joinToString { it.name }}. That changes when their phone next reads the file.",
+        style = MaterialTheme.typography.bodySmall, color = Muted, modifier = Modifier.padding(top = 4.dp),
+    )
+    // the file goes up when the cloud app uploads it, and many hold uploads for Wi-Fi
+    if (g.metered && !g.pending && g.error == null && !g.offline) Text(
+        "On mobile data, ${g.place ?: "your cloud app"} may wait for Wi-Fi before it uploads. If it says so, let it use mobile data in its settings.",
+        style = MaterialTheme.typography.bodySmall, color = Muted, modifier = Modifier.padding(top = 4.dp),
+    )
 }
 
 @Composable

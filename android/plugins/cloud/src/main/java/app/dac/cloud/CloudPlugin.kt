@@ -132,6 +132,8 @@ private object CloudFile : SyncCarrier {
             // group could plausibly need (years of a busy group is a few MB).
             val size = column(context, uri, OpenableColumns.SIZE)?.toLongOrNull()
             if (size != null && size > MAX_BYTES) throw IllegalStateException(TOO_BIG)
+            // ask the cloud app for its latest copy first; one that can't refresh on request just says no
+            runCatching { context.contentResolver.refresh(uri, null, null) }
             context.contentResolver.openInputStream(uri)?.use { input ->
                 val out = java.io.ByteArrayOutputStream()
                 val buf = ByteArray(64 * 1024)

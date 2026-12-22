@@ -13,7 +13,7 @@ use ledger_core::h;
 use crate::bring;
 use serde_bytes::ByteBuf;
 use serde_json::{json, Value};
-use std::collections::{BTreeMap, HashSet};
+use std::collections::{BTreeMap, HashMap, HashSet};
 use std::sync::{Arc, Mutex, MutexGuard};
 
 pub const NAME_MAX: usize = 40;
@@ -333,6 +333,9 @@ pub(crate) struct Group {
 pub(crate) struct Inner {
     pub store: Store,
     pub groups: BTreeMap<String, Group>,
+    /// Per group, each phone's latest word on what it holds, as passed along in the group's
+    /// cloud file (see [crate::bundle::Seen]). Kept in memory: the file itself holds them all.
+    pub cloud_seen: HashMap<String, BTreeMap<String, crate::bundle::Seen>>,
 }
 
 #[derive(uniffi::Object)]
@@ -736,7 +739,7 @@ impl Ledger {
     #[uniffi::constructor]
     pub fn open(path: String) -> Result<Arc<Self>> {
         let store = Store::open(&path)?;
-        let mut inner = Inner { store, groups: BTreeMap::new() };
+        let mut inner = Inner { store, groups: BTreeMap::new(), cloud_seen: HashMap::new() };
         for row in inner.store.groups()? {
             let id = row.id.clone();
             let mut g = inner.load_group(row)?;

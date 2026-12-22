@@ -1,5 +1,6 @@
 package app.dac.ui
 
+import app.dac.DacApp
 import app.dac.SoundManager.Sfx
 import android.bluetooth.BluetoothAdapter
 import android.content.Intent
@@ -58,6 +59,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import app.dac.sync.BluetoothLink
+import kotlinx.coroutines.async
 import kotlinx.coroutines.launch
 import uniffi.dac.GroupDetail
 
@@ -110,10 +112,20 @@ fun SyncScreen(back: () -> Unit, openReceive: () -> Unit) {
         onPauseOrDispose {}
     }
 
+    val cloud = remember { (ctx.applicationContext as DacApp).cloud }
     fun syncNow() = scope.launch {
         refreshing = true
-        val msg = sync.syncNow()
+        // the cloud files too, for the groups that have one, at the same time as the phones nearby
+        val linked = cloud.state.value.isNotEmpty()
+        val viaCloud = if (linked) async { cloud.outcomeAll(cloud.syncAll(force = true)) } else null
+        val near = sync.syncNow()
+        val got = viaCloud?.await()
         refreshing = false
+        val msg = when {
+            got == null -> near
+            near.startsWith("No phones nearby") -> "Cloud: ${got.trimEnd('.')}. No phones nearby"
+            else -> "${near.trimEnd('.')}. Cloud: ${got.trimEnd('.')}"
+        }
         // a sync you asked for: heard when it reached someone, and when it couldn't.
         // "No phones nearby" is just an answer, so it stays quiet.
         when {
@@ -195,7 +207,7 @@ fun SyncScreen(back: () -> Unit, openReceive: () -> Unit) {
                 }
 
                 val groups = details.orEmpty()
-                item { CloudSection(groups.associate { it.summary.id to it.summary.name }) }
+                item { CloudSection(groups) }
 
                 item { Eyebrow("No network at all?") }
                 item {

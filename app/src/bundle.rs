@@ -8,10 +8,14 @@
 //! ChaCha20-Poly1305(key = sha256("dac/bundle/v1" || secret), aad = the 33-byte header)
 //! of the raw-DEFLATE-compressed CBOR Bundle ("DACX1" files are the same, uncompressed).
 //!
+//! A group's cloud file is an updates file that also carries receipts ([Seen]): each phone that
+//! reads it says what it holds, so the person who wrote a change can see who has it.
+//!
 //! The same bytes travel as text ("DACU1:" + base64url): pasteable in any chat, or split
 //! across an animated QR code by the app, so no file or network is needed at all.
 
-use crate::ledger::{invalid, DacError, Ledger};
+use crate::ledger::{invalid, now_ms, DacError, Inner, Ledger};
+use crate::store::SyncRow;
 use crate::sync::{tag, JoinAsk};
 use base64::{engine::general_purpose::URL_SAFE_NO_PAD, Engine};
 use chacha20poly1305::aead::{Aead, KeyInit, Payload};
@@ -38,7 +42,24 @@ struct Bundle {
     /// Sender's data fingerprint: if ours matches after importing, we hold the same data.
     fp: String,
     entries: Vec<(ByteBuf, ByteBuf)>,
+    /// Cloud files only: every phone's latest receipt the writer knew of, its own included.
+    /// (Phones from before receipts skip the field, and leave it out when they write.)
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    seen: Vec<Seen>,
 }
+
+/// A receipt in a cloud file: phone [who] (its device key) held the history with fingerprint
+/// [fp] from [at] on. Equal to this phone's fingerprint: that phone has everything this one has.
+#[derive(Serialize, Deserialize, Clone, Debug, PartialEq)]
+pub struct Seen {
+    pub who: String,
+    pub name: String,
+    pub fp: String,
+    pub at: i64,
+}
+
+/// Most receipts kept per group: a file's writer could put in any number.
+const MAX_SEEN: usize = 256;
 
 #[derive(Debug, Clone, uniffi::Record)]
 pub struct ImportSummary {
@@ -51,6 +72,8 @@ pub struct ImportSummary {
     pub same: bool,
     /// The file carried a join request (only the creator's phone keeps those).
     pub asked: bool,
+    /// Cloud files: how many other phones' receipts in it were news here.
+    pub seen: u32,
 }
 
 fn cipher(secret: &[u8; 32]) -> ChaCha20Poly1305 {
@@ -108,6 +131,13 @@ impl Ledger {
     pub fn import_cloud(&self, data: Vec<u8>) -> Result<ImportSummary, DacError> {
         self.import_via(data, "cloud")
     }
+
+    /// What to write to the group's cloud file: the updates file, with the receipts.
+    pub fn export_cloud(&self, gid: String) -> Result<Vec<u8>, DacError> {
+        let (secret, mut bundle) = self.bundle(&gid)?;
+        bundle.seen = self.lock().receipts(&gid, &bundle.who, &bundle.name, &bundle.fp);
+        seal(&secret, &bundle)
+    }
 }
 
 impl Ledger {
@@ -123,6 +153,7 @@ impl Ledger {
             join: (!is_member).then(|| JoinAsk { name: g.row.my_name.clone(), key: g.pk.clone() }),
             fp,
             entries: g.replica.envelopes().into_iter().map(wire).collect(),
+            seen: vec![],
         };
         Ok((g.row.secret, bundle))
     }
@@ -170,8 +201,66 @@ impl Ledger {
         // What this phone can't take in (a newer version wrote it) stays in the file: written back
         // without it, the phone it came from would put it in again, over and over.
         // A phone waiting to be let in always has something to say: its join request.
-        let same = g.replica.member_keys().contains_key(&g.pk) && g.replica.store_ids().is_subset(&in_file);
-        Ok(ImportSummary { group_id: gid, group_name: g.row.name.clone(), from_name, received, same, asked })
+        let ids = g.replica.store_ids();
+        let same = g.replica.member_keys().contains_key(&g.pk) && ids.is_subset(&in_file);
+        // ... and a receipt alone isn't worth writing over what this phone couldn't take in
+        let extra = !in_file.is_subset(&ids);
+        let group_name = g.row.name.clone();
+        let (mut seen, mut current) = (0, true);
+        if via == "cloud" {
+            let me = inner.group(&gid)?.pk.clone();
+            (seen, current) = inner.take_receipts(&gid, &me, who.unwrap_or(""), &fp, b.seen)?;
+        }
+        // (a cloud file without this phone's receipt as it stands now gets one: written back)
+        Ok(ImportSummary { group_id: gid, group_name, from_name, received, same: same && (current || extra), asked, seen })
+    }
+}
+
+impl Inner {
+    /// Takes in a cloud file's receipts: remembered to pass on, and each newer one recorded
+    /// as that phone's latest sync. Returns how many were recorded, and whether the file
+    /// already holds this phone's own receipt for what it holds now ([fp]).
+    fn take_receipts(&mut self, gid: &str, me: &str, writer: &str, fp: &str, seen: Vec<Seen>) -> Result<(u32, bool), DacError> {
+        let now = now_ms();
+        let rows = self.store.syncs(gid)?;
+        let (mut recorded, mut current) = (0, false);
+        let map = self.cloud_seen.entry(gid.to_string()).or_default();
+        for mut s in seen.into_iter().take(MAX_SEEN) {
+            if s.who.len() != 64 || s.fp.len() > 64 || s.name.chars().count() > 100 {
+                continue;
+            }
+            s.at = s.at.min(now); // a clock running ahead mustn't outrank every later receipt
+            if s.who == me {
+                current = s.fp == fp;
+                // (after a restart: what this phone said before, and since when)
+                map.entry(s.who.clone()).or_insert(s);
+                continue;
+            }
+            if map.get(&s.who).is_some_and(|old| old.at >= s.at) {
+                continue;
+            }
+            map.insert(s.who.clone(), s.clone());
+            if map.len() > MAX_SEEN {
+                map.remove(&s.who);
+                continue;
+            }
+            // the writer's own word was just recorded, first hand; and a newer sync beats an older receipt
+            if s.who == writer || rows.iter().any(|r| r.peer == s.who && r.at_ms >= s.at) {
+                continue;
+            }
+            let row = SyncRow { peer: s.who, name: s.name, at_ms: s.at, sent: 0, received: 0, via: "cloud".into(), fp: fp.into(), peer_fp: s.fp };
+            self.store.record_sync(gid, &row)?;
+            recorded += 1;
+        }
+        Ok((recorded, current))
+    }
+
+    /// The receipts to write: everyone's latest, and this phone's own for what it holds now.
+    fn receipts(&mut self, gid: &str, me: &str, name: &str, fp: &str) -> Vec<Seen> {
+        let map = self.cloud_seen.entry(gid.to_string()).or_default();
+        let at = map.get(me).filter(|s| s.fp == fp).map(|s| s.at).unwrap_or_else(now_ms);
+        map.insert(me.to_string(), Seen { who: me.to_string(), name: name.to_string(), fp: fp.to_string(), at });
+        map.values().cloned().collect()
     }
 }
 
@@ -195,7 +284,7 @@ impl Ledger {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::ledger::{now_ms, Share};
+    use crate::ledger::{now_ms, Share, SyncStatus};
     use serde_json::json;
     use std::collections::BTreeMap;
 
@@ -225,5 +314,67 @@ mod tests {
         // with something of its own to add, it does write
         bala.add_expense(gid.clone(), None, vec![Share { name: "bala".into(), amount: 100 }], vec![Share { name: "asha".into(), amount: 100 }]).unwrap();
         assert!(!read(&bala).same);
+    }
+
+    /// Whoever reads a cloud file adds a receipt and writes it back, once; the receipts travel
+    /// on, so the phone that made a change sees who has it, also when others wrote the file since.
+    #[test]
+    fn a_cloud_file_tells_its_writer_who_has_the_changes() {
+        let mem = || Ledger::open(":memory:".into()).unwrap();
+        let (asha, bala, chen) = (mem(), mem(), mem());
+        let gid = asha.create_group("Goa".into(), "asha".into(), "INR".into()).unwrap();
+        for (l, n) in [(&bala, "bala"), (&chen, "chen")] {
+            l.join_group(asha.invite_code(gid.clone()).unwrap(), n.into()).unwrap();
+            asha.accept_member_card(l.member_card(gid.clone()).unwrap()).unwrap();
+        }
+        // everyone starts from the same history
+        let start = asha.export_cloud(gid.clone()).unwrap();
+        bala.import_cloud(start.clone()).unwrap();
+        chen.import_cloud(start).unwrap();
+        let status = |l: &Ledger, who: &str| l.detail(gid.clone()).unwrap().peers.into_iter().find(|p| p.name == who).unwrap().status;
+
+        bala.add_expense(gid.clone(), None, vec![Share { name: "bala".into(), amount: 900 }], vec![Share { name: "asha".into(), amount: 900 }]).unwrap();
+        let f1 = bala.export_cloud(gid.clone()).unwrap();
+        let s = asha.import_cloud(f1).unwrap();
+        assert!(s.received > 0 && !s.same, "asha takes the change in, and writes back to say so");
+        let f2 = asha.export_cloud(gid.clone()).unwrap();
+        let s = bala.import_cloud(f2.clone()).unwrap();
+        assert!(s.same, "bala's own receipt is in it already: nothing to write");
+        assert_eq!(status(&bala, "asha"), SyncStatus::InSync);
+        assert_ne!(status(&bala, "chen"), SyncStatus::InSync, "chen hasn't read it yet");
+
+        // chen writes the file next; asha's receipt goes along with it
+        assert!(!chen.import_cloud(f2).unwrap().same);
+        let f3 = chen.export_cloud(gid.clone()).unwrap();
+        let s = bala.import_cloud(f3.clone()).unwrap();
+        assert!(s.same);
+        assert_eq!(status(&bala, "chen"), SyncStatus::InSync);
+        assert_eq!(status(&bala, "asha"), SyncStatus::InSync, "still known, though chen wrote over asha's file");
+        // and it settles: nobody has anything more to write
+        assert!(asha.import_cloud(f3.clone()).unwrap().same);
+        assert!(chen.import_cloud(f3).unwrap().same);
+
+        // a new change: until they read it, the others are behind again
+        bala.add_expense(gid.clone(), None, vec![Share { name: "bala".into(), amount: 100 }], vec![Share { name: "chen".into(), amount: 100 }]).unwrap();
+        assert_eq!(status(&bala, "asha"), SyncStatus::Behind);
+    }
+
+    /// Receipts don't trouble a phone from before them, and its files still open here.
+    #[test]
+    fn receipts_and_older_phones_understand_each_other() {
+        #[derive(Serialize, Deserialize)]
+        struct Old {
+            who: String,
+            name: String,
+            join: Option<JoinAsk>,
+            fp: String,
+            entries: Vec<(ByteBuf, ByteBuf)>,
+        }
+        let seen = vec![Seen { who: "a".repeat(64), name: "asha".into(), fp: "f".into(), at: 1 }];
+        let new = Bundle { who: "a".repeat(64), name: "asha".into(), join: None, fp: "f".into(), entries: vec![], seen };
+        let old: Old = serde_ipld_dagcbor::from_slice(&serde_ipld_dagcbor::to_vec(&new).unwrap()).unwrap();
+        assert_eq!(old.name, "asha");
+        let back: Bundle = serde_ipld_dagcbor::from_slice(&serde_ipld_dagcbor::to_vec(&old).unwrap()).unwrap();
+        assert!(back.seen.is_empty());
     }
 }

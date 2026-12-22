@@ -575,7 +575,7 @@ fun BalanceCard(net: Long, owe: Long, owed: Long, currency: String, about: Strin
                     Modifier.padding(end = 96.dp).then(if (skin.metal) cut else Modifier),
                 )
                 Box(Modifier.padding(end = 96.dp).then(if (skin.metal) Modifier.sheen(holo, skin.ramp[5], spill = true) else Modifier).then(cut)) {
-                    if (settled) Text("All settled", color = ink, style = MaterialTheme.typography.displayMedium, maxLines = 1)
+                    if (settled) FitText("All settled", MaterialTheme.typography.displayMedium, ink)
                     else AnimatedRupees(net, MaterialTheme.typography.displayMedium, ink, code = currency)
                 }
                 Box(Modifier.padding(end = 96.dp).then(if (skin.metal) cut else Modifier)) { FitText("Tap for the breakdown", MaterialTheme.typography.labelMedium, soft) }

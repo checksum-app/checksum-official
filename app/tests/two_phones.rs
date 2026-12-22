@@ -1,7 +1,7 @@
 //! End to end through the public API: two (or three) "phones", each its own SQLite file,
 //! syncing through real encrypted SyncSessions with frames passed in memory.
 
-use dac::ledger::{split_amount, ActivityKind, Share, SubItem};
+use dac::ledger::{split_amount, ActivityKind, Share, SubItem, SyncStatus};
 use dac::{Ledger, SyncSession};
 use std::sync::Arc;
 
@@ -572,7 +572,7 @@ fn an_expense_date_is_a_label_that_syncs_and_survives_edits() {
 #[test]
 fn one_shared_cloud_file_keeps_far_apart_phones_in_sync_even_when_writes_collide() {
     // The cloud plugin's loop on every phone: read the file, import it, write ours back
-    // unless the file already holds exactly what we do.
+    // unless the file already holds exactly what we do (and our receipt for it).
     fn round(l: &Ledger, gid: &str, file: &mut Vec<u8>) {
         if !file.is_empty() {
             let s = l.import_cloud(file.clone()).unwrap();
@@ -580,7 +580,7 @@ fn one_shared_cloud_file_keeps_far_apart_phones_in_sync_even_when_writes_collide
                 return;
             }
         }
-        *file = l.export_updates(gid.into()).unwrap();
+        *file = l.export_cloud(gid.into()).unwrap();
     }
     let mem = || Ledger::open(":memory:".into()).unwrap();
     let (asha, bala, chirag) = (mem(), mem(), mem());
@@ -628,13 +628,18 @@ fn one_shared_cloud_file_keeps_far_apart_phones_in_sync_even_when_writes_collide
     }
     let nets: Vec<i64> = [&asha, &bala, &chirag].iter().map(|l| l.detail(gid.clone()).unwrap().me.net).collect();
     assert_eq!(nets, vec![-500, 400, 100]);
+    // and every phone knows the others have it all, whoever wrote the file last
+    for l in [&asha, &bala, &chirag] {
+        let d = l.detail(gid.clone()).unwrap();
+        assert!(d.peers.iter().all(|p| matches!(p.status, SyncStatus::Me | SyncStatus::InSync)), "{:?}", d.peers);
+    }
 
     // Settled: every phone reads the file and finds nothing to write.
     for l in [&asha, &bala, &chirag] {
         assert!(l.import_cloud(cloud.clone()).unwrap().same);
     }
     // Reading back your own write isn't logged as a sync with anyone.
-    let mine = asha.export_updates(gid.clone()).unwrap();
+    let mine = asha.export_cloud(gid.clone()).unwrap();
     let n = asha.detail(gid.clone()).unwrap().syncs.len();
     asha.import_cloud(mine).unwrap();
     assert_eq!(asha.detail(gid.clone()).unwrap().syncs.len(), n);

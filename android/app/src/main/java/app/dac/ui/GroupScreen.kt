@@ -543,7 +543,7 @@ private fun Hero(d: GroupDetail, skin: Skin, simplified: Boolean, openSync: () -
         Row {
             Column(Modifier.weight(1f)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text(
+                    FitText(
                         when {
                             !d.summary.isMember && !d.summary.removed -> "Joining"
                             net > 0 -> "You are owed"
@@ -551,7 +551,7 @@ private fun Hero(d: GroupDetail, skin: Skin, simplified: Boolean, openSync: () -
                             open -> "You're even overall"
                             else -> "All settled"
                         },
-                        color = soft, style = MaterialTheme.typography.labelLarge, maxLines = 1,
+                        MaterialTheme.typography.labelLarge, soft, Modifier.weight(1f, fill = false),
                     )
                     if (simplified) { Spacer(Modifier.width(8.dp)); Pill("Simplified", ink.copy(alpha = 0.15f), ink) }
                 }

@@ -166,6 +166,14 @@ from that app; the others open it in Checksum. From then on the group syncs thro
 network everyone is on. The file is encrypted with the group's key, so the cloud provider can't
 read it.
 
+The Cloud file panel says whether your changes are in the file, and who is up to date with
+you: each phone that reads the file leaves a receipt in it. If it says **Not yet** for long,
+their phone hasn't opened the file, or your cloud app hasn't uploaded it. Many cloud apps upload
+only on Wi-Fi unless you allow mobile data in their settings (in Google Drive: Settings, then
+Data usage, then turn off "Transfer files only over Wi-Fi"). If the file stops working, the
+group shows it at the top, with **Try again**. Pulling down on the Sync screen checks the cloud
+files too.
+
 **Who's up to date.** The People sheet shows, for each member, whether their phone and yours
 agreed the last time you synced, and when that was.
 

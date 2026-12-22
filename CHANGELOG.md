@@ -2,6 +2,21 @@
 
 Notable changes to Checksum, newest first. Versions follow [Semantic Versioning](https://semver.org).
 
+## Unreleased
+
+Added:
+
+- Receipts for cloud file sync: the Cloud file panel shows who is up to date with you, and
+  whether your changes are in the file or still waiting. A group whose cloud file stops working
+  says so at the top, with Try again.
+
+Fixes:
+
+- "All settled" on the home card could be cut to "All" on narrow phones.
+- Pulling down on the Sync screen, or tapping Sync now there, checks the cloud files too.
+- The cloud file is checked every 5 seconds while the app is open (was 15), and read in full
+  every 30 seconds (was 60).
+
 ## 0.1.1 (2026-12-21)
 
 Fixes:
