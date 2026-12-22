@@ -920,7 +920,11 @@ fn once_everyone_is_even_nobody_is_asked_to_pay() {
     let gid = l.create_group("Trip".into(), "Asha".into(), "INR".into()).unwrap();
     l.add_ghost(gid.clone(), "Bala".into()).unwrap();
     l.add_ghost(gid.clone(), "Chitra".into()).unwrap();
-    let pay = |who: &str, of: &str, amount: i64| l.add_expense(gid.clone(), Some("Tea".into()), vec![share(who, amount)], vec![share(of, amount)]).unwrap();
+    let pay = |who: &str, of: &str, amount: i64| {
+        // (two in the same millisecond have no first and second)
+        std::thread::sleep(std::time::Duration::from_millis(3));
+        l.add_expense(gid.clone(), Some("Tea".into()), vec![share(who, amount)], vec![share(of, amount)]).unwrap()
+    };
     let owed = |who: &str| {
         let p = l.ledger(gid.clone(), who.into()).unwrap();
         assert_eq!(p.owed_to_me.iter().map(|x| x.amount).sum::<i64>() - p.i_owe.iter().map(|x| x.amount).sum::<i64>(), p.net, "{who}'s add up");
