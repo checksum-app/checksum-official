@@ -76,6 +76,10 @@ impl Bits {
     }
 }
 
+/// The part of this history that somebody else's phone is known to hold: see [`Replica::held`].
+#[derive(Debug, Clone, Default)]
+pub struct Held(Bits);
+
 /// Which part of the history to read: an entry's ancestors, or (None) all of it.
 type Seen<'a> = Option<&'a Bits>;
 
@@ -397,6 +401,40 @@ impl Replica {
     /// Heads of the whole store, sorted: two replicas with the same heads hold the same history.
     pub fn heads_all(&self) -> Vec<String> {
         self.tips.iter().cloned().collect()
+    }
+
+    /// What a phone holds that has the entries `ids`, and wrote what's signed with `keys`: those,
+    /// and everything they were made on top of (a phone can't have an entry without that).
+    /// Entries not stored here are left out.
+    pub fn held<'a>(&self, keys: &HashSet<&str>, ids: impl IntoIterator<Item = &'a str>) -> Held {
+        let mut held = Bits::default();
+        let named = ids.into_iter().filter_map(|id| self.index.get(id).copied());
+        // (newest first: someone's latest entry covers most of what they wrote before it)
+        let wrote = (0..self.log.len() as u32).rev().filter(|i| keys.contains(self.entry(*i).author.as_str()));
+        for i in named.chain(wrote) {
+            if !held.has(i) {
+                held.join(&self.anc[i as usize]);
+                held.add(i);
+            }
+        }
+        Held(held)
+    }
+
+    pub fn holds(&self, held: &Held, id: &str) -> bool {
+        self.index.get(id).is_some_and(|i| held.0.has(*i))
+    }
+
+    /// The entries of `held` that nothing else in it has seen: enough to work it out again from.
+    pub fn held_heads(&self, held: &Held) -> Vec<String> {
+        let (mut heads, mut covered) = (Vec::new(), Bits::default());
+        for i in (0..self.log.len() as u32).rev().filter(|i| held.0.has(*i)) {
+            if !covered.has(i) {
+                covered.join(&self.anc[i as usize]);
+                heads.push(self.id(i).to_string());
+            }
+        }
+        heads.sort();
+        heads
     }
 
     pub fn take_fresh(&mut self) -> Vec<String> {

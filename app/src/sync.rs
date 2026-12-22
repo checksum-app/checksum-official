@@ -262,6 +262,11 @@ impl SyncSession {
                     let mut inner = self.ledger.lock();
                     let fp = inner.fingerprint(&gid)?;
                     inner.record_sync(&gid, st.peer_key.as_deref(), &name, st.sent, st.received, "nearby", &fp, &st.peer_fp)?;
+                    // the same history on both: whatever is here, that phone has
+                    if let Some(k) = st.peer_key.as_deref().filter(|_| fp == st.peer_fp) {
+                        let heads = inner.group(&gid)?.replica.heads_all();
+                        inner.note_held(&gid, k, heads.iter().map(String::as_str))?;
+                    }
                 }
                 st.phase = if st.sent_bye && st.got_bye { Phase::Closed } else { Phase::Open(tr) };
             }

@@ -174,6 +174,11 @@ Data usage, then turn off "Transfer files only over Wi-Fi"). If the file stops w
 group shows it at the top, with **Try again**. Pulling down on the Sync screen checks the cloud
 files too.
 
+**Who has what.** Beside each expense and payment there's a small disc for every other person in
+the group: filled in once their phone has the item as it is now, an empty ring until then. (In a
+group of six or more it's a count, like "3 of 7".) Open the item to see the names. It says that
+the item is on their phone, not that they have looked at it.
+
 **Who's up to date.** The People sheet shows, for each member, whether their phone and yours
 agreed the last time you synced, and when that was.
 

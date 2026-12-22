@@ -38,6 +38,7 @@ class HomeTest {
         obj = "x", kind = kind, note = note, total = total, paidBy = listOf(Share(from, total)), owedBy = listOf(Share(to, total)),
         author = from, byAgent = false, timeMs = 1, edited = false, voided = false, conflicted = false, flaggedDuplicate = false,
         myDelta = 0, createdBy = from, createdMs = 1, handed = emptyList(), items = emptyList(), date = null, broughtMs = null,
+        hasIt = emptyList(), notYet = emptyList(),
     )
 
     /** Only a payment that clears someone gets the stamp: not a part payment, nor a line gone for another reason. */

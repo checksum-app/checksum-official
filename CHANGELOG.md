@@ -6,6 +6,9 @@ Notable changes to Checksum, newest first. Versions follow [Semantic Versioning]
 
 Added:
 
+- Every expense and payment shows whose phones have it: in the list and the chat, a small disc
+  for each other person, filled in once their phone has the item as it is now. Open the item for
+  the names. It works however the group syncs, and an edit starts it over.
 - Receipts for cloud file sync: the Cloud file panel shows who is up to date with you, and
   whether your changes are in the file or still waiting. A group whose cloud file stops working
   says so at the top, with Try again.

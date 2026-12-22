@@ -294,6 +294,7 @@ private fun TimelineRowBody(a: Activity, sno: Int, me: String, last: Boolean, vp
                 }
                 Text(label, style = MaterialTheme.typography.labelSmall, color = if (color == GoldInk) Muted else color, maxLines = 1)
                 if (amount != null) FitAmount(rupees(amount), MaterialTheme.typography.titleMedium.copy(fontFamily = Display), color, max = 150.dp, Modifier.struck(dim))
+                WhoHasIt(a.hasIt, a.notYet, Modifier.padding(top = 5.dp))
             }
         }
     }

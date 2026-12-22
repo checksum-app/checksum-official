@@ -136,6 +136,7 @@ class ClockAndTextTest {
         obj = obj, kind = kind, note = null, total = 100, paidBy = listOf(Share(payer, 100)), owedBy = listOf(Share("Me", 100)),
         author = payer, byAgent = false, timeMs = happened, edited = false, voided = false, conflicted = false, flaggedDuplicate = false,
         myDelta = 0, createdBy = payer, createdMs = at, handed = emptyList(), items = emptyList(), date = null, broughtMs = null,
+        hasIt = emptyList(), notYet = emptyList(),
     )
 
     @Test fun theChatIsInOrderWithEachDayAboveItsFirst() {

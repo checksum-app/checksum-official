@@ -286,6 +286,48 @@ fn sync_status_tracks_agreement_between_phones() {
     assert_eq!(status(&bala, "asha"), SyncStatus::InSync);
 }
 
+/// Who has an item is learned from syncing nearby and from what people wrote themselves, travels
+/// no further than that, and is still known after the app is closed.
+#[test]
+fn each_item_says_whose_phones_have_it() {
+    let dir = tempfile::tempdir().unwrap();
+    let open = |n: &str| Ledger::open(dir.path().join(n).to_string_lossy().to_string()).unwrap();
+    let (asha, bala, chirag) = (open("a.db"), open("b.db"), open("c.db"));
+    let gid = asha.create_group("Flat".into(), "asha".into(), "INR".into()).unwrap();
+    asha.add_ghost(gid.clone(), "Dev".into()).unwrap();
+    for (l, n) in [(&bala, "bala"), (&chirag, "chirag")] {
+        l.join_group(asha.invite_code(gid.clone()).unwrap(), n.into()).unwrap();
+        asha.accept_member_card(l.member_card(gid.clone()).unwrap()).unwrap();
+    }
+    let has = |l: &Ledger, obj: &str| {
+        let a = l.detail(gid.clone()).unwrap().activity.into_iter().find(|a| a.obj == obj).unwrap();
+        (a.has_it.join(" "), a.not_yet.join(" "))
+    };
+    let is = |a: &str, b: &str| (a.to_string(), b.to_string());
+
+    let milk = asha.add_expense(gid.clone(), Some("Milk".into()), vec![share("asha", 60)], vec![share("bala", 30), share("Dev", 30)]).unwrap();
+    assert_eq!(has(&asha, &milk), is("", "bala chirag"), "Dev has no phone to have it on");
+    sync(&asha, &bala, &gid);
+    assert_eq!(has(&asha, &milk), is("bala", "chirag"));
+    assert_eq!(has(&bala, &milk), is("asha", "chirag"));
+
+    // chirag gets it from bala. asha never met chirag, but sees something chirag wrote after it
+    sync(&bala, &chirag, &gid);
+    let tea = chirag.add_expense(gid.clone(), Some("Tea".into()), vec![share("chirag", 20)], vec![share("asha", 20)]).unwrap();
+    sync(&chirag, &bala, &gid);
+    assert_eq!(has(&asha, &milk), is("bala", "chirag"));
+    sync(&bala, &asha, &gid);
+    assert_eq!(has(&asha, &milk), is("bala chirag", ""));
+    assert_eq!(has(&asha, &tea), is("bala chirag", ""));
+
+    drop(asha);
+    let asha = open("a.db");
+    assert_eq!(has(&asha, &milk), is("bala chirag", ""));
+    // someone removed isn't waited for
+    asha.remove_member(gid.clone(), "chirag".into()).unwrap();
+    assert_eq!(has(&asha, &milk), is("bala", ""));
+}
+
 #[test]
 fn updates_travel_as_compact_text() {
     let mem = || Ledger::open(":memory:".into()).unwrap();

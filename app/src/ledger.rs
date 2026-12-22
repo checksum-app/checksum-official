@@ -132,6 +132,10 @@ pub struct Activity {
     /// Brought over from another app: when that was really done. `created_ms` (and, until it's
     /// edited, `time_ms`) is then the day it happened, so it's listed in its place.
     pub brought_ms: Option<i64>,
+    /// The other people in the group whose phones have this item as it is now, and those not
+    /// known to have it yet (an edit starts over: they'd have the old version). By name.
+    pub has_it: Vec<String>,
+    pub not_yet: Vec<String>,
 }
 
 /// One line of an itemised expense ("Paneer tikka") and how it's split.
@@ -1119,6 +1123,15 @@ impl Ledger {
         let conflicted: HashSet<&String> = st.conflicts.iter().collect();
         let gh = g.replica.ghost_members();
 
+        // what each other person's phone (any of theirs) is known to hold
+        let gone = g.replica.removed_members();
+        let known = inner.store.peer_heads(&gid)?;
+        let mut held = BTreeMap::new();
+        for name in mem.values().filter(|n| **n != me && !gone.contains(*n)) {
+            let keys: HashSet<&str> = mem.iter().filter(|(_, n)| *n == name).map(|(k, _)| k.as_str()).collect();
+            let ids = keys.iter().filter_map(|k| known.get(*k)).flatten().map(String::as_str);
+            held.insert(name.clone(), g.replica.held(&keys, ids));
+        }
         let mut activity = Vec::new();
         let mut notes = Vec::new();
         for (obj, heads) in g.replica.object_heads() {
@@ -1195,6 +1208,8 @@ impl Ledger {
             let latest = hist.iter().max_by_key(|e| e.entry.time).copied().unwrap_or(head);
             let edited = hist.len() > 1;
             let shown_at = added_ms(&obj, first);
+            let (has_it, not_yet) = held.iter().partition::<Vec<_>, _>(|(_, h)| heads.iter().all(|e| g.replica.holds(h, &e.id)));
+            let names = |v: Vec<(&String, _)>| v.into_iter().map(|(n, _)| n.clone()).collect();
             let items = if matches!(kind, ActivityKind::Expense) { items_of(d, &gh) } else { vec![] };
             let date = if matches!(kind, ActivityKind::Expense) { date_of(d) } else { None };
             activity.push(Activity {
@@ -1217,6 +1232,8 @@ impl Ledger {
                 conflicted: conflicted.contains(&obj),
                 flagged_duplicate: dup_objs.contains(&obj),
                 my_delta,
+                has_it: names(has_it),
+                not_yet: names(not_yet),
                 obj,
             });
         }
@@ -1244,7 +1261,9 @@ impl Ledger {
                 match rows.iter().find(|r| peer_name(&mem, r) == *name) {
                     None => MemberSync { name: name.clone(), status: SyncStatus::Never, last_ms: 0, via: None },
                     Some(r) => {
-                        let agree = !r.fp.is_empty() && r.fp == r.peer_fp && r.fp == fp_now;
+                        // (or, whichever way it was learned, they have all there is here)
+                        let agree = (!r.fp.is_empty() && r.fp == r.peer_fp && r.fp == fp_now)
+                            || held.get(name).is_some_and(|h| g.replica.heads_all().iter().all(|id| g.replica.holds(h, id)));
                         MemberSync {
                             name: name.clone(),
                             status: if agree { SyncStatus::InSync } else { SyncStatus::Behind },
@@ -1616,7 +1635,7 @@ mod tests {
         let key = "a".repeat(64);
         {
             let c = rusqlite::Connection::open(dir.path().join("a.db")).unwrap();
-            c.execute_batch("ALTER TABLE join_requests DROP COLUMN dismissed; PRAGMA user_version = 7;").unwrap();
+            c.execute_batch("ALTER TABLE join_requests DROP COLUMN dismissed; DROP TABLE peer_heads; PRAGMA user_version = 7;").unwrap();
             c.execute("INSERT INTO join_requests(group_id, key, name, at_ms) VALUES (?1, ?2, 'bala', 5)", [&gid, &key]).unwrap();
         }
         let l = temp_ledger(&dir, "a.db");

@@ -182,11 +182,14 @@ private fun BubbleBody(m: Said, sno: Int, me: String, maxW: androidx.compose.ui.
                 itemVerticalAlignment = Alignment.CenterVertically,
             ) {
                 if (chip != null) FitText(chip.first, MaterialTheme.typography.labelMedium, chip.second, Modifier.padding(end = 12.dp))
-                Text(
-                    if (a.broughtMs != null) (if (a.edited && !a.voided) "edited" else "brought over")
-                    else (a.date?.let { "dated ${shortDay(it)} · " } ?: "") + clockTime(a.createdMs) + if (a.edited && !a.voided) " · edited" else "",
-                    style = MaterialTheme.typography.labelSmall, color = Faint, maxLines = 1,
-                )
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(
+                        if (a.broughtMs != null) (if (a.edited && !a.voided) "edited" else "brought over")
+                        else (a.date?.let { "dated ${shortDay(it)} · " } ?: "") + clockTime(a.createdMs) + if (a.edited && !a.voided) " · edited" else "",
+                        style = MaterialTheme.typography.labelSmall, color = Faint, maxLines = 1,
+                    )
+                    WhoHasIt(a.hasIt, a.notYet, Modifier.padding(start = 6.dp))
+                }
             }
         }
         if (mine) Spacer(Modifier.size(4.dp))

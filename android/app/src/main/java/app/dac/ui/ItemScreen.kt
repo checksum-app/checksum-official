@@ -20,7 +20,9 @@ import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.ui.draw.alpha
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -252,6 +254,7 @@ fun ItemScreen(gid: String, obj: String, back: () -> Unit, editExpense: (String)
                         )
                     }
                 }
+                if (a.hasIt.isNotEmpty() || a.notYet.isNotEmpty()) item { WhoHasThis(a) }
                 item { Text("History", style = MaterialTheme.typography.titleMedium, modifier = Modifier.padding(top = 6.dp)) }
                 items(history.reversed(), key = { it.id }) { h -> VersionCard(h, isPay, me, null) }
             }
@@ -286,6 +289,35 @@ fun ItemScreen(gid: String, obj: String, back: () -> Unit, editExpense: (String)
                 dismissButton = { TextButton(onClick = { confirmPhoto = false }) { Text("Cancel", color = Muted) } },
             )
         }
+    }
+}
+
+/** Everyone else in the group, by whether their phone has the item as it is now. */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun WhoHasThis(a: Activity) {
+    Panel {
+        Text("Who has this", style = MaterialTheme.typography.titleSmall)
+        listOf(true to a.hasIt, false to a.notYet).filter { it.second.isNotEmpty() }.forEach { (has, names) ->
+            Text(
+                if (has) "On their phone" else "Not yet",
+                style = MaterialTheme.typography.labelMedium, color = if (has) Brand else Muted, modifier = Modifier.padding(top = 10.dp, bottom = 6.dp),
+            )
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                names.forEach { n ->
+                    Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.alpha(if (has) 1f else 0.55f)) {
+                        Avatar(n, 28.dp)
+                        Spacer(Modifier.width(8.dp))
+                        Name(n, MaterialTheme.typography.bodyMedium)
+                    }
+                }
+            }
+        }
+        if (a.notYet.isNotEmpty()) Text(
+            if (a.edited || a.voided) "They may still have an earlier version. This changes once their phone has synced and yours hears of it."
+            else "This changes once their phone has synced and yours hears of it.",
+            style = MaterialTheme.typography.bodySmall, color = Faint, modifier = Modifier.padding(top = 10.dp),
+        )
     }
 }
 

@@ -12,6 +12,8 @@ import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.graphics.takeOrElse
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.foundation.basicMarquee
@@ -283,6 +285,39 @@ fun AvatarStack(names: List<String>, size: Dp = 30.dp, max: Int = 4) {
     // overlapped by the row itself, so what follows sits right after the last one
     Row(horizontalArrangement = Arrangement.spacedBy((-10).dp)) {
         names.take(max).forEach { n -> Avatar(n, size, ring = true) }
+    }
+}
+
+/**
+ * Whose phones have an item: everyone else in the group as a small disc, filled in with a letter
+ * once their phone has it, an empty ring until then. With more people than there's room for, the
+ * number of them. Nothing at all in a group nobody else is in.
+ */
+@Composable
+fun WhoHasIt(has: List<String>, notYet: List<String>, modifier: Modifier = Modifier) {
+    val all = has.size + notYet.size
+    if (all == 0) return
+    val said = when {
+        notYet.isEmpty() -> "Everyone has this"
+        has.isEmpty() -> "Nobody else has this yet"
+        else -> "${has.joinToString()} ${if (has.size == 1) "has" else "have"} this. Not yet: ${notYet.joinToString()}"
+    }
+    val ring = Faint
+    Row(
+        modifier.clearAndSetSemantics { contentDescription = said },
+        horizontalArrangement = Arrangement.spacedBy(3.dp), verticalAlignment = Alignment.CenterVertically,
+    ) {
+        if (all <= 4) {
+            has.forEach { n ->
+                Box(Modifier.size(15.dp).clip(CircleShape).background(Card).background(personColorOf(n).copy(alpha = 0.28f)), contentAlignment = Alignment.Center) {
+                    // sized by the disc, as in [Avatar]
+                    Text(initialsOf(n).take(1), color = nameColor(n), fontWeight = FontWeight.Bold, fontSize = with(LocalDensity.current) { 8.5.dp.toSp() }, lineHeight = with(LocalDensity.current) { 10.dp.toSp() }, fontFamily = Display, maxLines = 1)
+                }
+            }
+            notYet.forEach { _ -> Box(Modifier.size(15.dp).border(1.2.dp, ring, CircleShape)) }
+        } else {
+            Text(if (notYet.isEmpty()) "all $all" else "${has.size} of $all", style = MaterialTheme.typography.labelSmall, color = if (notYet.isEmpty()) Brand else Faint, maxLines = 1)
+        }
     }
 }
 

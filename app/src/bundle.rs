@@ -56,10 +56,16 @@ pub struct Seen {
     pub name: String,
     pub fp: String,
     pub at: i64,
+    /// The newest entries it held: having them means having everything before them too, so
+    /// these few say, for every item in the group, whether that phone has it.
+    #[serde(default)]
+    pub heads: Vec<String>,
 }
 
 /// Most receipts kept per group: a file's writer could put in any number.
 const MAX_SEEN: usize = 256;
+/// Most heads read from one receipt: phones that keep in touch have a handful.
+const MAX_HEADS: usize = 1024;
 
 #[derive(Debug, Clone, uniffi::Record)]
 pub struct ImportSummary {
@@ -72,7 +78,7 @@ pub struct ImportSummary {
     pub same: bool,
     /// The file carried a join request (only the creator's phone keeps those).
     pub asked: bool,
-    /// Cloud files: how many other phones' receipts in it were news here.
+    /// Cloud files: how many other phones turned out to hold more than was known here.
     pub seen: u32,
 }
 
@@ -135,7 +141,7 @@ impl Ledger {
     /// What to write to the group's cloud file: the updates file, with the receipts.
     pub fn export_cloud(&self, gid: String) -> Result<Vec<u8>, DacError> {
         let (secret, mut bundle) = self.bundle(&gid)?;
-        bundle.seen = self.lock().receipts(&gid, &bundle.who, &bundle.name, &bundle.fp);
+        bundle.seen = self.lock().receipts(&gid, &bundle.who, &bundle.name, &bundle.fp)?;
         seal(&secret, &bundle)
     }
 }
@@ -193,8 +199,13 @@ impl Ledger {
         let fp = inner.fingerprint(&gid)?;
         // Our own last write read back (a shared cloud file) isn't a sync with anyone.
         let mine = who.is_some_and(|k| k == inner.group(&gid).map(|g| g.pk.as_str()).unwrap_or(""));
+        let mut more = false;
         if !mine {
             inner.record_sync(&gid, who, &b.name, 0, received, via, &fp, &b.fp)?;
+            // (whoever wrote a file has everything in it, also on a version from before receipts)
+            if let Some(k) = who {
+                more = inner.note_held(&gid, k, in_file.iter().map(String::as_str))?;
+            }
         }
         let g = inner.group(&gid)?;
         let from_name = who.and_then(|k| g.replica.member_keys().get(k).cloned()).unwrap_or(b.name);
@@ -210,6 +221,7 @@ impl Ledger {
         if via == "cloud" {
             let me = inner.group(&gid)?.pk.clone();
             (seen, current) = inner.take_receipts(&gid, &me, who.unwrap_or(""), &fp, b.seen)?;
+            seen += more as u32;
         }
         // (a cloud file without this phone's receipt as it stands now gets one: written back)
         Ok(ImportSummary { group_id: gid, group_name, from_name, received, same: same && (current || extra), asked, seen })
@@ -218,18 +230,22 @@ impl Ledger {
 
 impl Inner {
     /// Takes in a cloud file's receipts: remembered to pass on, and each newer one recorded
-    /// as that phone's latest sync. Returns how many were recorded, and whether the file
+    /// as that phone's latest sync. Returns how many were news, and whether the file
     /// already holds this phone's own receipt for what it holds now ([fp]).
     fn take_receipts(&mut self, gid: &str, me: &str, writer: &str, fp: &str, seen: Vec<Seen>) -> Result<(u32, bool), DacError> {
         let now = now_ms();
         let rows = self.store.syncs(gid)?;
-        let (mut recorded, mut current) = (0, false);
-        let map = self.cloud_seen.entry(gid.to_string()).or_default();
+        let (mut news, mut current) = (0, false);
         for mut s in seen.into_iter().take(MAX_SEEN) {
             if s.who.len() != 64 || s.fp.len() > 64 || s.name.chars().count() > 100 {
                 continue;
             }
             s.at = s.at.min(now); // a clock running ahead mustn't outrank every later receipt
+            s.heads.truncate(MAX_HEADS);
+            // (whatever its time: what a phone was ever seen to hold, it holds)
+            let more = s.who != me && self.note_held(gid, &s.who, s.heads.iter().map(String::as_str))?;
+            news += more as u32;
+            let map = self.cloud_seen.entry(gid.to_string()).or_default();
             if s.who == me {
                 current = s.fp == fp;
                 // (after a restart: what this phone said before, and since when)
@@ -250,17 +266,31 @@ impl Inner {
             }
             let row = SyncRow { peer: s.who, name: s.name, at_ms: s.at, sent: 0, received: 0, via: "cloud".into(), fp: fp.into(), peer_fp: s.fp };
             self.store.record_sync(gid, &row)?;
-            recorded += 1;
+            news += !more as u32;
         }
-        Ok((recorded, current))
+        Ok((news, current))
+    }
+
+    /// Phone `peer` turns out to hold the entries `ids`. True if that's more than was known.
+    pub(crate) fn note_held<'a>(&self, gid: &str, peer: &str, ids: impl Iterator<Item = &'a str>) -> Result<bool, DacError> {
+        let new: Vec<&'a str> = ids.collect();
+        let known = self.store.peer_heads(gid)?.remove(peer).unwrap_or_default();
+        let r = &self.group(gid)?.replica;
+        let heads = r.held_heads(&r.held(&HashSet::new(), new.into_iter().chain(known.iter().map(String::as_str))));
+        if heads == known {
+            return Ok(false);
+        }
+        self.store.set_peer_heads(gid, peer, &heads)?;
+        Ok(true)
     }
 
     /// The receipts to write: everyone's latest, and this phone's own for what it holds now.
-    fn receipts(&mut self, gid: &str, me: &str, name: &str, fp: &str) -> Vec<Seen> {
+    fn receipts(&mut self, gid: &str, me: &str, name: &str, fp: &str) -> Result<Vec<Seen>, DacError> {
+        let heads = self.group(gid)?.replica.heads_all();
         let map = self.cloud_seen.entry(gid.to_string()).or_default();
         let at = map.get(me).filter(|s| s.fp == fp).map(|s| s.at).unwrap_or_else(now_ms);
-        map.insert(me.to_string(), Seen { who: me.to_string(), name: name.to_string(), fp: fp.to_string(), at });
-        map.values().cloned().collect()
+        map.insert(me.to_string(), Seen { who: me.to_string(), name: name.to_string(), fp: fp.to_string(), at, heads });
+        Ok(map.values().cloned().collect())
     }
 }
 
@@ -331,15 +361,25 @@ mod tests {
         let start = asha.export_cloud(gid.clone()).unwrap();
         bala.import_cloud(start.clone()).unwrap();
         chen.import_cloud(start).unwrap();
+        // who has the item, and who doesn't yet, as [l] knows it
+        let has = |l: &Ledger, obj: &str| {
+            let a = l.detail(gid.clone()).unwrap().activity.into_iter().find(|a| a.obj == obj).unwrap();
+            (a.has_it.join(" "), a.not_yet.join(" "))
+        };
+        let is = |a: &str, b: &str| (a.to_string(), b.to_string());
         let status = |l: &Ledger, who: &str| l.detail(gid.clone()).unwrap().peers.into_iter().find(|p| p.name == who).unwrap().status;
 
-        bala.add_expense(gid.clone(), None, vec![Share { name: "bala".into(), amount: 900 }], vec![Share { name: "asha".into(), amount: 900 }]).unwrap();
+        let dinner = bala.add_expense(gid.clone(), None, vec![Share { name: "bala".into(), amount: 900 }], vec![Share { name: "asha".into(), amount: 900 }]).unwrap();
+        assert_eq!(has(&bala, &dinner), is("", "asha chen"));
         let f1 = bala.export_cloud(gid.clone()).unwrap();
         let s = asha.import_cloud(f1).unwrap();
         assert!(s.received > 0 && !s.same, "asha takes the change in, and writes back to say so");
+        assert_eq!(has(&asha, &dinner), is("bala", "chen"), "whoever wrote it has it");
         let f2 = asha.export_cloud(gid.clone()).unwrap();
         let s = bala.import_cloud(f2.clone()).unwrap();
         assert!(s.same, "bala's own receipt is in it already: nothing to write");
+        assert!(s.seen > 0, "news for the screen, though no entry came in");
+        assert_eq!(has(&bala, &dinner), is("asha", "chen"));
         assert_eq!(status(&bala, "asha"), SyncStatus::InSync);
         assert_ne!(status(&bala, "chen"), SyncStatus::InSync, "chen hasn't read it yet");
 
@@ -350,13 +390,19 @@ mod tests {
         assert!(s.same);
         assert_eq!(status(&bala, "chen"), SyncStatus::InSync);
         assert_eq!(status(&bala, "asha"), SyncStatus::InSync, "still known, though chen wrote over asha's file");
+        assert_eq!(has(&bala, &dinner), is("asha chen", ""));
+        assert_eq!(bala.import_cloud(f3.clone()).unwrap().seen, 0, "the same file again is no news");
         // and it settles: nobody has anything more to write
         assert!(asha.import_cloud(f3.clone()).unwrap().same);
         assert!(chen.import_cloud(f3).unwrap().same);
 
         // a new change: until they read it, the others are behind again
-        bala.add_expense(gid.clone(), None, vec![Share { name: "bala".into(), amount: 100 }], vec![Share { name: "chen".into(), amount: 100 }]).unwrap();
+        let cab = bala.add_expense(gid.clone(), None, vec![Share { name: "bala".into(), amount: 100 }], vec![Share { name: "chen".into(), amount: 100 }]).unwrap();
         assert_eq!(status(&bala, "asha"), SyncStatus::Behind);
+        assert_eq!((has(&bala, &cab), has(&bala, &dinner)), (is("", "asha chen"), is("asha chen", "")), "only the new item is unread");
+        // ... and so does an edit: they have the old version
+        bala.save_expense(gid.clone(), Some(dinner.clone()), None, vec![Share { name: "bala".into(), amount: 800 }], vec![Share { name: "asha".into(), amount: 800 }], vec![], None).unwrap();
+        assert_eq!(has(&bala, &dinner), is("", "asha chen"));
     }
 
     /// Receipts don't trouble a phone from before them, and its files still open here.
@@ -370,7 +416,7 @@ mod tests {
             fp: String,
             entries: Vec<(ByteBuf, ByteBuf)>,
         }
-        let seen = vec![Seen { who: "a".repeat(64), name: "asha".into(), fp: "f".into(), at: 1 }];
+        let seen = vec![Seen { who: "a".repeat(64), name: "asha".into(), fp: "f".into(), at: 1, heads: vec![] }];
         let new = Bundle { who: "a".repeat(64), name: "asha".into(), join: None, fp: "f".into(), entries: vec![], seen };
         let old: Old = serde_ipld_dagcbor::from_slice(&serde_ipld_dagcbor::to_vec(&new).unwrap()).unwrap();
         assert_eq!(old.name, "asha");

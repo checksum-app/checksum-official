@@ -6,6 +6,7 @@
 use ledger_core::replica::Envelope;
 use ledger_core::{canon, entry_id, Entry};
 use rusqlite::{params, Connection, OptionalExtension};
+use std::collections::HashMap;
 
 pub struct GroupRow {
     pub id: String,
@@ -170,6 +171,19 @@ impl Store {
                  COMMIT;",
             )?;
         }
+        if v < 9 {
+            // the newest entries each other phone is known to hold (which means everything before
+            // them too), for "who has this" on each item
+            self.conn.execute_batch(
+                "BEGIN;
+                 CREATE TABLE peer_heads(
+                    group_id TEXT NOT NULL REFERENCES groups(id) ON DELETE CASCADE,
+                    peer TEXT NOT NULL, heads TEXT NOT NULL,
+                    PRIMARY KEY(group_id, peer));
+                 PRAGMA user_version = 9;
+                 COMMIT;",
+            )?;
+        }
         Ok(())
     }
 
@@ -327,6 +341,25 @@ impl Store {
                 sent = excluded.sent, received = excluded.received, via = excluded.via,
                 fp = excluded.fp, peer_fp = excluded.peer_fp",
             params![group, r.peer, r.name, r.at_ms, r.sent, r.received, r.via, r.fp, r.peer_fp],
+        )?;
+        Ok(())
+    }
+
+    /// Each phone (device key) and the newest entries it's known to hold.
+    pub fn peer_heads(&self, group: &str) -> rusqlite::Result<HashMap<String, Vec<String>>> {
+        let mut st = self.conn.prepare("SELECT peer, heads FROM peer_heads WHERE group_id = ?1")?;
+        let rows = st.query_map([group], |r| {
+            let heads: String = r.get(1)?;
+            Ok((r.get(0)?, heads.split_whitespace().map(str::to_string).collect()))
+        })?;
+        rows.collect()
+    }
+
+    pub fn set_peer_heads(&self, group: &str, peer: &str, heads: &[String]) -> rusqlite::Result<()> {
+        self.conn.execute(
+            "INSERT INTO peer_heads(group_id, peer, heads) VALUES (?1, ?2, ?3)
+             ON CONFLICT(group_id, peer) DO UPDATE SET heads = excluded.heads",
+            params![group, peer, heads.join(" ")],
         )?;
         Ok(())
     }
