@@ -2,15 +2,6 @@
 
 Notable changes to Checksum, newest first. Versions follow [Semantic Versioning](https://semver.org).
 
-## 0.1.4 (2026-12-22)
-
-Fixes:
-
-- Pay with UPI now works with UPI apps that couldn't read the UPI ID they were given (it arrived
-  as "name%40bank"). The same goes for the QR code for being paid.
-- The UPI app is no longer given the name your group uses for someone, so the name you check
-  there is not one Checksum filled in. The payment's note is just "Checksum".
-
 ## 0.1.3 (2026-12-22)
 
 Added:
@@ -26,6 +17,10 @@ Fixes:
 - Settle up starts with how your balance adds up and a button for a payment you made. Writing down
   someone else's payment is now called that, "Record on their behalf", and sits with what
   they owe.
+- Pay with UPI now works with UPI apps that couldn't read the UPI ID they were given (it arrived
+  as "name%40bank"). The same goes for the QR code for being paid.
+- The UPI app is no longer given the name your group uses for someone, so the name you check
+  there is not one Checksum filled in. The payment's note is just "Checksum".
 
 ## 0.1.2 (2026-12-22)
 
