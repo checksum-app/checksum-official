@@ -2,6 +2,21 @@
 
 Notable changes to Checksum, newest first. Versions follow [Semantic Versioning](https://semver.org).
 
+## 0.1.4 (2026-12-22)
+
+UPI apps refuse a payment to a person when another app starts it (a rule of NPCI's, who run UPI),
+so the button that did that is gone. Instead:
+
+- Pay copies the UPI ID and opens the UPI app you choose, and asks afterwards whether to record it.
+- Save QR code puts the payment's QR code in your photos, amount included, to pick from the gallery
+  in your UPI app's scanner.
+- Show QR code sits next to what someone owes you, and the code is at the top of the screen.
+
+Fixes:
+
+- The UPI apps on your phone are found. The plugin always said there were none.
+- A UPI payment the other person has already recorded today is asked about before it's added again.
+
 ## 0.1.3 (2026-12-22)
 
 Added:

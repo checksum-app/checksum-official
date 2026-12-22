@@ -124,13 +124,19 @@ data class PaymentRequest(
 /**
  * A way to actually move the money a payment records (a UPI app, say). It draws its own panel
  * on the payment screen; when the money has moved, [Panel]'s onPaid records the payment with
- * the note given ("UPI · ref 4021…"). Recording is the app's: the plugin never writes.
+ * the note given ("UPI"). Recording is the app's: the plugin never writes.
  */
 interface PaymentAction {
     val id: String
 
     /** Whether the person using this phone can send this payment from here: recording it then comes second. */
     fun pays(request: PaymentRequest): Boolean = false
+
+    /**
+     * What the button for being paid says, beside what someone owes in a group kept in [currency]
+     * ("Show QR code"): it opens the payment screen with [Panel] on it. Null when there isn't one.
+     */
+    fun receiveLabel(currency: String): String? = null
 
     /** The currency (ISO 4217) this pays in, when people can let their groups have an ID to be paid at. */
     val sharesIn: String? get() = null

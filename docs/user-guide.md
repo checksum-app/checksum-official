@@ -114,11 +114,20 @@ you, **Record on their behalf**, next to what they owe, writes it down for them.
 as "UPI" or "cash" if you like. A payment can be recorded by either of the two people in it (or,
 for people without the app, by the group's creator).
 
-**Paying through UPI.** With the UPI plugin on, the payment screen offers to open your own UPI
-app with the amount filled in, and records the payment once it goes through. Only the person
-paying needs the plugin: you type the other person's UPI ID once, and your phone remembers it.
-**Already paid? Record**, at the bottom, only writes down a payment you made some other way. If
-you're the one being paid, you can show a QR code with the amount in it.
+**Paying through UPI.** UPI apps don't accept a payment to a person that another app started
+(it's a rule for all of them), so you pay in your own UPI app and Checksum makes that quick. With
+the UPI plugin on, tap **Pay** and either:
+
+- **Copy the UPI ID and open** your UPI app: paste the ID there and type the amount, or
+- **Save QR code**: it goes to your photos with the amount in it. In your UPI app, open the scanner
+  and pick it from the gallery. (Some apps refuse larger amounts this way.)
+
+Check the name your UPI app shows before you pay. Back in Checksum, tap **Yes, record it**. You type
+the other person's UPI ID once, and your phone remembers it. **Already paid? Record**, at the bottom,
+writes down a payment you made some other way.
+
+**Being paid through UPI.** Tap **Show QR code** next to what someone owes you, and they scan it in
+their UPI app, with the amount already in it. Once you have the money, tap **I've received it**.
 
 **Sharing your UPI ID.** So that nobody has to type yours, add it in **Settings, Plugin store,
 UPI payments** and switch on **Share it with my groups**. Everyone in your rupee groups gets it

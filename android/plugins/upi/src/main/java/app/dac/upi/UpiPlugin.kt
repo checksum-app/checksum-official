@@ -1,10 +1,16 @@
 package app.dac.upi
 
-import android.app.Activity
+import android.content.ClipData
+import android.content.ClipboardManager
+import android.content.ContentValues
 import android.content.Context
 import android.content.Intent
 import android.graphics.Bitmap
+import android.graphics.Canvas
+import android.graphics.Paint
 import android.net.Uri
+import android.os.Build
+import android.provider.MediaStore
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedVisibility
@@ -15,10 +21,13 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -36,7 +45,9 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -57,26 +68,30 @@ import app.dac.plugin.PaymentRequest
 import com.google.zxing.BarcodeFormat
 import com.google.zxing.EncodeHintType
 import com.google.zxing.qrcode.QRCodeWriter
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 /**
- * UPI payments: settle up through the UPI app already on the phone (Google Pay, PhonePe,
- * Paytm, BHIM, a bank's app), and the payment is recorded when it goes through. Being paid
- * shows a QR code with the amount in it. UPI IDs are kept on this phone, except the person's own
- * if they choose to let their groups have it: then the others needn't type it.
+ * UPI payments: settle up through the UPI app already on the phone (Google Pay, PhonePe, Paytm,
+ * BHIM, a bank's app). NPCI doesn't let UPI apps take a payment to a person that another app
+ * started (UPI Consolidated Circular, 7.9), only to a registered business. So the person starts it
+ * there: with the UPI ID copied here, or by scanning a QR code, which has the amount in it. UPI IDs
+ * are kept on this phone, except the person's own if they choose to let their groups have it: then
+ * the others needn't type it.
  */
 object UpiPlugin : DacPlugin {
     override val id = "upi"
     override val name = "UPI payments"
-    override val summary = "Settle up through your own UPI app, and the payment is recorded for you. Your PIN and bank details never touch Checksum."
-    override val version = 1
+    override val summary = "Settle up in your own UPI app: copy the UPI ID or use a QR code. Your PIN and bank details never touch Checksum."
+    override val version = 2
     override val icon: ImageVector get() = UpiIcon
     override val highlights = listOf(
-        "Pay a friend what you owe in one tap, amount filled in",
+        "Copy a friend's UPI ID and open your UPI app in one tap",
         "Being paid? Show a QR code with the amount in it",
-        "The payment is recorded once it goes through",
+        "Paying from afar? Save that QR code and pick it in your UPI app",
         "Share your UPI ID with your groups if you like, so nobody has to type it",
-        "Works with any UPI app",
     )
 
     override fun unavailableReason(context: Context): String? = null
@@ -85,7 +100,7 @@ object UpiPlugin : DacPlugin {
         val apps = upiApps(context)
         val mine = myVpa(context)
         return listOfNotNull(
-            if (apps.isEmpty()) "No UPI app found on this phone: you can still be paid by QR" else "UPI apps here: " + apps.joinToString(", "),
+            if (apps.isEmpty()) "No UPI app found on this phone: you can still be paid by QR" else "UPI apps here: " + apps.joinToString(", ") { it.name },
             if (mine == null) "Add your UPI ID below to be paid by QR" else null,
         ).joinToString("\n")
     }
@@ -138,17 +153,21 @@ private fun save(context: Context, key: String, vpa: String) {
     prefs(context).edit().apply { if (vpa.isEmpty()) remove(key) else putString(key, vpa) }.apply()
 }
 
+private class UpiApp(val name: String, val pkg: String)
+
 /** The UPI apps on the phone, by name. */
-private fun upiApps(context: Context): List<String> = runCatching {
+private fun upiApps(context: Context): List<UpiApp> = runCatching {
     val pm = context.packageManager
     pm.queryIntentActivities(Intent(Intent.ACTION_VIEW, Uri.parse("upi://pay")), 0)
-        .map { it.loadLabel(pm).toString() }.distinct()
+        .map { UpiApp(it.loadLabel(pm).toString(), it.activityInfo.packageName) }.distinctBy { it.pkg }.sortedBy { it.name.lowercase() }
 }.getOrDefault(emptyList())
 
 private object UpiPay : PaymentAction {
     override val id = "upi-pay"
 
     override fun pays(request: PaymentRequest) = request.currency == "INR" && request.from == request.me && request.to != request.me
+
+    override fun receiveLabel(currency: String) = if (currency == "INR") "Show QR code" else null
 
     override val sharesIn = "INR"
     override fun shared(context: Context) = Shared.flow(context)
@@ -180,7 +199,7 @@ private object UpiPay : PaymentAction {
                 Column {
                     Text(if (paying) "Pay with UPI" else "Get paid by UPI", style = MaterialTheme.typography.titleMedium, color = c.ink, fontWeight = FontWeight.Bold)
                     Text(
-                        if (paying) "Opens your UPI app with the amount filled in. Check the name it shows." else "${request.from} scans this with any UPI app",
+                        if (paying) "You pay ${request.to} in your own UPI app, then record it here" else "${request.from} scans this in their UPI app",
                         style = MaterialTheme.typography.bodySmall, color = c.muted,
                     )
                 }
@@ -190,6 +209,7 @@ private object UpiPay : PaymentAction {
     }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun PayPart(r: PaymentRequest, context: Context, onPaid: (String) -> Unit) {
     val c = LocalPluginColors.current
@@ -198,20 +218,11 @@ private fun PayPart(r: PaymentRequest, context: Context, onPaid: (String) -> Uni
     // what the field holds now: null while it isn't a UPI ID, so Pay never uses an older one
     var vpa by remember(r.to, shared) { mutableStateOf(shared ?: vpaOf(context, r)) }
     var filled by remember(r.to) { mutableStateOf(0) }   // bumped when the offered one is taken
-    // after the UPI app hands back: what it said, or a question when it said nothing
-    // (about the payment that was sent: with someone else picked, or another amount typed, a Yes
-    // would record that one instead)
-    var outcome by remember(r.to, r.amount) { mutableStateOf<String?>(null) }
-    var ask by remember(r.to, r.amount) { mutableStateOf(false) }
-    val launcher = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { res ->
-        val answer = parseResponse(res.data?.getStringExtra("response") ?: res.data?.getStringExtra("Status")?.let { "Status=$it" })
-        when {
-            answer.status == UpiResult.Status.SUCCESS -> onPaid("UPI" + (answer.ref?.let { " · ref $it" } ?: ""))
-            answer.status == UpiResult.Status.FAILURE -> { outcome = "Your UPI app says it didn't go through. Nothing was recorded."; ask = false }
-            res.resultCode == Activity.RESULT_CANCELED && answer.status == UpiResult.Status.UNKNOWN && res.data == null -> { ask = true; outcome = null }
-            else -> { ask = true; outcome = if (answer.status == UpiResult.Status.PENDING) "Your UPI app says it's still processing." else null }
-        }
-    }
+    // Asked once they've been given the means to pay; no UPI app tells Checksum how it went. (Saved:
+    // Android may close this app while the other is in front. About the payment they set out to make:
+    // with someone else picked, or another amount typed, a Yes would record that one instead.)
+    var ask by rememberSaveable(r.to, r.amount) { mutableStateOf(false) }
+    var said by remember(r.to, r.amount) { mutableStateOf<String?>(null) }
     key(r.to, shared, filled) {
         VpaField("${r.to}'s UPI ID", shared ?: vpaOf(context, r) ?: "") { v ->
             vpa = v?.takeIf { it.isNotEmpty() }
@@ -233,24 +244,99 @@ private fun PayPart(r: PaymentRequest, context: Context, onPaid: (String) -> Uni
     }
     val amount = r.amount?.takeIf { it > 0 }
     val payee = vpa
-    val ready = amount != null && payee != null
-    PrimaryButton(if (amount != null) "Pay ${shown(amount)} with a UPI app" else "Enter the amount first", ready) {
-        outcome = null; ask = false
-        val link = payLink(payee ?: return@PrimaryButton, r.amount)
-        val intent = Intent(Intent.ACTION_VIEW, Uri.parse(link))
-        runCatching { launcher.launch(Intent.createChooser(intent, "Pay with")) }
-            .onFailure { outcome = "No UPI app on this phone can take the payment." }
+    if (amount == null || payee == null) {
+        PrimaryButton(if (amount == null) "Enter the amount first" else "Enter their UPI ID first", false) {}
+        return
     }
-    outcome?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = c.warn) }
+    val apps = remember { upiApps(context) }
+    fun copy() {
+        context.getSystemService(ClipboardManager::class.java).setPrimaryClip(ClipData.newPlainText("UPI ID", payee))
+        ask = true
+        said = "$payee copied. Paste it in your UPI app and pay ${shown(amount)}."
+    }
+    if (apps.isEmpty()) PrimaryButton("Copy UPI ID", true) { copy() }
+    else {
+        Text("Copy the UPI ID and open", style = MaterialTheme.typography.titleSmall, color = c.ink)
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            apps.forEach { app ->
+                Chip(app.name, filled = true) {
+                    copy()
+                    runCatching { context.startActivity(context.packageManager.getLaunchIntentForPackage(app.pkg)!!) }
+                        .onFailure { said = "$payee copied. ${app.name} didn't open: open it yourself and paste the ID." }
+                }
+            }
+            Chip("Just copy", filled = false) { copy() }
+        }
+    }
+    SaveQr(payLink(payee, amount), "${shown(amount)} to $payee") { ok ->
+        if (ok) ask = true
+        said = if (ok) "QR code saved to your photos. In your UPI app, open the scanner and pick it from the gallery."
+        else "Couldn't save the QR code. Is the phone's storage full?"
+    }
+    said?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = c.muted) }
     AnimatedVisibility(ask) {
         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Text("Did the money go? Your UPI app didn't say. Check it, then:", style = MaterialTheme.typography.bodyMedium, color = c.ink)
+            Text("Did the ${shown(amount)} go through?", style = MaterialTheme.typography.bodyMedium, color = c.ink)
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                PrimaryButton("Yes, record it", true, Modifier.weight(1f)) { ask = false; onPaid("UPI") }
-                QuietButton("No", Modifier.weight(1f)) { ask = false; outcome = "Nothing was recorded." }
+                PrimaryButton("Yes, record it", true, Modifier.weight(1f)) { onPaid("UPI") }
+                QuietButton("No", Modifier.weight(1f)) { ask = false; said = "Nothing was recorded." }
             }
         }
     }
+}
+
+/**
+ * Saves the payment's QR code as a picture, for a UPI app's scanner to pick from the gallery: the
+ * payer can't scan their own screen. From Android 10 it goes straight into the photos; before that
+ * an app needs a permission for them, so the person picks the place.
+ */
+@Composable
+private fun SaveQr(link: String, caption: String, onDone: (Boolean) -> Unit) {
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    val done by rememberUpdatedState(onDone)
+    fun write(to: () -> Uri?) {
+        scope.launch { done(withContext(Dispatchers.IO) { runCatching { writePicture(context, to()!!, qrPicture(link, caption)) }.isSuccess }) }
+    }
+    val pick = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("image/png")) { uri -> if (uri != null) write { uri } }
+    QuietButton("Save QR code", Modifier.fillMaxWidth()) {
+        val name = "checksum-upi-${System.currentTimeMillis()}.png"
+        if (Build.VERSION.SDK_INT >= 29) write {
+            context.contentResolver.insert(
+                MediaStore.Images.Media.EXTERNAL_CONTENT_URI,
+                ContentValues().apply {
+                    put(MediaStore.Images.Media.DISPLAY_NAME, name)
+                    put(MediaStore.Images.Media.MIME_TYPE, "image/png")
+                    put(MediaStore.Images.Media.RELATIVE_PATH, "Pictures/Checksum")
+                },
+            )
+        } else runCatching { pick.launch(name) }.onFailure { done(false) }
+    }
+}
+
+/** Writes [picture] to [uri]; one that can't be finished is taken away again. */
+private fun writePicture(context: Context, uri: Uri, picture: Bitmap) {
+    try {
+        context.contentResolver.openOutputStream(uri)!!.use { check(picture.compress(Bitmap.CompressFormat.PNG, 100, it)) }
+    } catch (e: Exception) {
+        runCatching { context.contentResolver.delete(uri, null, null) }
+        throw e
+    }
+}
+
+/** The QR code on white, with the amount and the UPI ID under it, so it can be told apart in the gallery. */
+private fun qrPicture(link: String, caption: String): Bitmap {
+    val qr = qrBitmap(link, 840)
+    val picture = Bitmap.createBitmap(1080, 1200, Bitmap.Config.ARGB_8888)
+    val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0xFF0E1A33.toInt(); textAlign = Paint.Align.CENTER; textSize = 48f }
+    // (a long ID shrinks to fit)
+    paint.textSize *= minOf(1f, 960f / paint.measureText(caption))
+    Canvas(picture).apply {
+        drawColor(0xFFFFFFFF.toInt())
+        drawBitmap(qr, (picture.width - qr.width) / 2f, 120f, null)
+        drawText(caption, picture.width / 2f, 1080f, paint)
+    }
+    return picture
 }
 
 @Composable
@@ -351,6 +437,17 @@ private fun QuietButton(text: String, modifier: Modifier = Modifier, onClick: ()
         modifier.clip(RoundedCornerShape(16.dp)).border(1.dp, c.line, RoundedCornerShape(16.dp)).clickable(onClick = onClick).padding(vertical = 14.dp),
         contentAlignment = Alignment.Center,
     ) { Text(text, style = MaterialTheme.typography.titleSmall, color = c.ink) }
+}
+
+@Composable
+private fun Chip(text: String, filled: Boolean, onClick: () -> Unit) {
+    val c = LocalPluginColors.current
+    val shape = RoundedCornerShape(14.dp)
+    Box(
+        Modifier.heightIn(min = 48.dp).clip(shape).background(if (filled) c.brandFill else Color.Transparent)
+            .then(if (filled) Modifier else Modifier.border(1.dp, c.line, shape)).clickable(onClick = onClick).padding(horizontal = 16.dp),
+        contentAlignment = Alignment.Center,
+    ) { Text(text, style = MaterialTheme.typography.titleSmall, color = if (filled) c.onBrand else c.ink, fontWeight = FontWeight.Bold) }
 }
 
 @Composable

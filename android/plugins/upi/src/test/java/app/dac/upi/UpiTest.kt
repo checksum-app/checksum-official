@@ -49,11 +49,4 @@ class UpiTest {
         assertEquals(null, vpaFrom("upi://pay?pa=bala%4"))
         assertEquals(null, vpaFrom("upi://pay?pa=%zz"))
     }
-
-    @Test fun answers() {
-        assertEquals(UpiResult(UpiResult.Status.SUCCESS, "4021"), parseResponse("txnId=AX1&responseCode=00&Status=SUCCESS&ApprovalRefNo=4021"))
-        assertEquals(UpiResult.Status.FAILURE, parseResponse("status=Failure&txnId=AX1").status)
-        assertEquals(UpiResult.Status.PENDING, parseResponse("Status=SUBMITTED").status)
-        assertEquals(UpiResult(UpiResult.Status.UNKNOWN, null), parseResponse(null))
-    }
 }

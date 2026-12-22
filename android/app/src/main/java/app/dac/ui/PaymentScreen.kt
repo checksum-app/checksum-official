@@ -99,8 +99,8 @@ fun PaymentScreen(gid: String, obj: String?, from0: String?, to0: String?, amoun
     val scope = rememberCoroutineScope()
     var names by remember { mutableStateOf<List<String>>(emptyList()) }
     var me by remember { mutableStateOf("") }
-    // (saved: Android may close the app while a UPI app is in front, and the answer that comes
-    // back has to find the payment it belongs to)
+    // (saved: Android may close the app while a UPI app is in front, and coming back has to find
+    // the payment that was being made)
     var from by rememberSaveable { mutableStateOf(from0 ?: "") }
     var to by rememberSaveable { mutableStateOf(to0 ?: "") }
     var amountText by rememberSaveable { mutableStateOf(amount0?.let { formatAmount(it).replace(",", "") } ?: "") }
@@ -168,7 +168,7 @@ fun PaymentScreen(gid: String, obj: String?, from0: String?, to0: String?, amoun
         PaymentRequest(from, to, me, amount, currency, groupName, gid, payIds[to]) else null
     val payHere = request != null && payActions.any { it.pays(request) }
 
-    /** Records it; [withNote] is what's typed, or what a plugin says (a UPI app's reference). */
+    /** Records it; [withNote] is what's typed, with what a plugin says ("UPI"). */
     fun save(withNote: String) {
         val amt = amount ?: return
         if (saving || from.isEmpty() || to.isEmpty() || from == to || allowed != true) return
@@ -251,7 +251,26 @@ fun PaymentScreen(gid: String, obj: String?, from0: String?, to0: String?, amoun
                 Modifier.fillMaxSize().padding(pad).verticalScroll(rememberScrollState()).padding(horizontal = 16.dp),
                 verticalArrangement = Arrangement.spacedBy(14.dp),
             ) {
+                // Plugins that move the money (UPI). They wait until it's known that the payment can be
+                // recorded. Where it's known who pays whom, they come before the people: a QR code
+                // someone is waiting to scan was below the fold.
+                val plugins = @Composable {
+                    if (request != null) payActions.forEach { act ->
+                        androidx.compose.runtime.key(act.id) {
+                            PluginTheme {
+                                act.Panel(request) { ref ->
+                                    // in the field too: if it can't be saved, it's still there to save again
+                                    if (!note.endsWith(ref)) note = paidNote(note, ref)
+                                    // (the other person may have recorded it already, from their side)
+                                    saveTyped()
+                                }
+                            }
+                        }
+                    }
+                }
+                val known = !from0.isNullOrEmpty() && !to0.isNullOrEmpty()
                 AmountHero(amount, editing = padOpen, label = "Amount", onTap = { openPad() }, tooMuch = amountText.isNotBlank())
+                if (known) plugins()
                 Panel {
                     Text("Who paid", style = MaterialTheme.typography.titleMedium)
                     Spacer(Modifier.height(6.dp))
@@ -265,23 +284,7 @@ fun PaymentScreen(gid: String, obj: String?, from0: String?, to0: String?, amoun
                         PersonTile(n, label(n), to == n, Owed) { if (!editing) { haptics.tick(); to = n } }
                     }
                 }
-                // plugins that move the money (UPI): paying records the payment once it goes through, so
-                // they wait until it's known that it can be. (A UPI app's answer can come before that, when
-                // Android closed this app while the other was in front: the money went, and nothing was recorded.)
-                if (request != null) {
-                    payActions.forEach { act ->
-                        androidx.compose.runtime.key(act.id) {
-                            PluginTheme {
-                                act.Panel(request) { ref ->
-                                    haptics.confirm()
-                                    // in the field too: if it can't be saved, the reference is still there to save again
-                                    note = paidNote(note, ref)
-                                    save(note)
-                                }
-                            }
-                        }
-                    }
-                }
+                if (!known) plugins()
                 Panel {
                     OutlinedTextField(
                         note, { note = it.cut(NoteMax) },

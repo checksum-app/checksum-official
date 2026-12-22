@@ -123,7 +123,7 @@ private val chapters = listOf(
     Chapter("Saturday, 1 pm", "Mia only had\nthe soup.", "Split by item, so everyone pays for what they had. Tax is shared out fairly too.") { ItemsArt(it) },
     Chapter("Saturday, 4 pm", "Sam doesn't have\nthe app. Fine.", "Add Sam anyway. Raj keeps Sam's share, and hands it all over when Sam joins.") { GhostStoryArt(it) },
     Chapter("Sunday, 11 am", "No signal on\nthe beach.", "Phones sync with each other over Wi-Fi, Bluetooth or a QR code. No internet needed.") { SyncStoryArt(it) },
-    Chapter("Sunday, 6 pm", "Time to\nsettle up.", "Checksum works out who pays whom. Pay in cash, or straight from your UPI app.", "UPI payments") { SettleArt(it) },
+    Chapter("Sunday, 6 pm", "Time to\nsettle up.", "Checksum works out who pays whom. Pay in cash, or in your own UPI app.", "UPI payments") { SettleArt(it) },
     Chapter("Monday", "And nobody else\nsaw a thing.", "No accounts, no servers, no ads. Your money stays on your phones, and only there.") { PrivateArt(it) },
 )
 

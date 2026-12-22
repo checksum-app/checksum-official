@@ -2,10 +2,9 @@ package app.dac.upi
 
 
 /*
- * UPI without a server: the standard "upi://pay" link (NPCI's deep-link format) that every UPI
- * app on the phone understands. Paying opens the person's own UPI app with the payee and the
- * amount filled in, where they approve it with their PIN; being paid shows the same link as a
- * QR code to scan. No bank details, PINs or money ever pass through this app.
+ * UPI without a server: the standard "upi://pay" link (NPCI's deep-link format), shown or saved as
+ * a QR code that any UPI app's scanner reads, with the payee and the amount in it. The payer
+ * approves it there with their PIN. No bank details, PINs or money ever pass through this app.
  */
 
 /** A UPI ID ("name@bank"): letters, digits, dot, dash or underscore, then @ and the handle. */
@@ -43,30 +42,4 @@ fun payLink(vpa: String, paise: Long?): String = buildString {
     append("upi://pay?pa=").append(vpa).append("&pn=").append(vpa.substringBefore('@'))
     if (paise != null && paise > 0) append("&am=").append(rupeesText(paise))
     append("&cu=INR&tn=Checksum")
-}
-
-/** What a UPI app said when it handed back: how it went, and its reference for the payment. */
-data class UpiResult(val status: Status, val ref: String?) {
-    enum class Status { SUCCESS, FAILURE, PENDING, UNKNOWN }
-}
-
-/**
- * Reads a UPI app's answer ("txnId=…&responseCode=00&Status=SUCCESS&txnRef=…"). Apps differ in
- * the keys' case and in what they send at all; many send nothing, which is UNKNOWN: then only
- * the person knows whether the money went.
- */
-fun parseResponse(response: String?): UpiResult {
-    if (response.isNullOrBlank()) return UpiResult(UpiResult.Status.UNKNOWN, null)
-    val kv = response.split('&').mapNotNull { p ->
-        val i = p.indexOf('=')
-        if (i <= 0) null else p.substring(0, i).trim().lowercase() to p.substring(i + 1).trim()
-    }.toMap()
-    val status = when (kv["status"]?.uppercase()) {
-        "SUCCESS", "SUCCESSFUL" -> UpiResult.Status.SUCCESS
-        "FAILURE", "FAILED", "FAIL" -> UpiResult.Status.FAILURE
-        "SUBMITTED", "PENDING" -> UpiResult.Status.PENDING
-        else -> UpiResult.Status.UNKNOWN
-    }
-    val ref = (kv["approvalrefno"] ?: kv["txnref"] ?: kv["txnid"])?.takeIf { it.isNotBlank() && it != "null" }
-    return UpiResult(status, ref)
 }

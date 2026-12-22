@@ -8,7 +8,7 @@ Splitwise, a cloud provider): it only knows the kinds of help a plugin can offer
 | Plugin | Module | Offers |
 |---|---|---|
 | Receipt scanner | `plugins/receipts` | an expense source: reads a bill into a proposed expense |
-| UPI payments | `plugins/upi` | a payment action: pays through the person's UPI app |
+| UPI payments | `plugins/upi` | a payment action: UPI IDs and QR codes to pay with in the person's UPI app |
 | Cloud file sync | `plugins/cloud` | a sync carrier: keeps a group's updates file in cloud storage |
 | Splitwise import | `plugins/splitwise` | a group source: reads Splitwise's export into groups |
 

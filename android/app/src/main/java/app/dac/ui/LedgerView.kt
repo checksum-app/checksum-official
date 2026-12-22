@@ -28,6 +28,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -68,6 +69,7 @@ fun LedgerView(
     after: (@Composable () -> Unit)? = null,
 ) {
     val ctx = LocalContext.current
+    val receive = receiveLabel()
     val you = l.isMe
     val subj = if (you) "You" else l.name
     var explain by remember { mutableStateOf<Pair<String, String>?>(null) }
@@ -128,6 +130,7 @@ fun LedgerView(
                     PairCard(p, l, Owed, openItem, actions = if (you && pay != null) {
                         {
                             SmallAction("Remind", Owed) { remind(ctx, p.name, p.amount, groupName) }
+                            if (receive != null) SmallAction(receive, Brand) { pay(p.name, l.name, p.amount) }
                             SmallAction(OnTheirBehalf, Brand, filled = false) { pay(p.name, l.name, p.amount) }
                         }
                     } else null)
@@ -164,6 +167,7 @@ fun BetweenYou(name: String, amount: Long, owe: Boolean, me: String, groupName: 
         if (owe) BigButton("Pay") { pay(me, name, amount) }
         else Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
             BigButton("Remind") { remind(ctx, name, amount, groupName) }
+            receiveLabel()?.let { GhostButton(it) { pay(name, me, amount) } }
             GhostButton(OnTheirBehalf) { pay(name, me, amount) }
         }
     }
@@ -171,6 +175,14 @@ fun BetweenYou(name: String, amount: Long, owe: Boolean, me: String, groupName: 
 
 /** Said wherever the payment written down is someone else's: "Record payment" was taken for one's own. */
 private const val OnTheirBehalf = "Record on their behalf"
+
+/** A payment plugin's button for being paid ("Show QR code"), when one is on that has it for this group. */
+@Composable
+private fun receiveLabel(): String? {
+    val plugins = (LocalContext.current.applicationContext as app.dac.DacApp).plugins
+    val on by plugins.on.collectAsState()
+    return plugins.paymentActions(on).firstNotNullOfOrNull { it.receiveLabel(Money.active) }
+}
 
 private fun remind(ctx: android.content.Context, name: String, amount: Long, groupName: String) =
     shareText(ctx, "Hi $name, a quick reminder: you owe me ${rupees(amount)} in \"$groupName\" (Checksum).", "Remind $name")
@@ -336,6 +348,7 @@ fun YouTab(
 ) {
     val ctx = LocalContext.current
     val me = d.summary.myName
+    val receive = receiveLabel()
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
         val others = d.members.map { it.name }.filter { it != me }
         LedgerView(d.me, d.summary.name, openItem, pay.takeIf { !simplified }) {
@@ -362,7 +375,12 @@ fun YouTab(
                                 Spacer(Modifier.width(8.dp))
                                 Box(Modifier.widthIn(max = 140.dp)) { FitText(rupees(s.amount), MaterialTheme.typography.titleLarge.copy(fontFamily = Display), if (iPay) Owes else Owed, end = true) }
                             }
-                            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
+                            androidx.compose.foundation.layout.FlowRow(
+                                Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End),
+                                verticalArrangement = Arrangement.spacedBy(8.dp),
+                            ) {
+                                if (!iPay && receive != null) SmallAction(receive, Brand) { pay(other, me, s.amount) }
                                 if (iPay) SmallAction("Pay", Owes) { pay(me, other, s.amount) }
                                 else SmallAction(OnTheirBehalf, Owed, filled = false) { pay(other, me, s.amount) }
                             }

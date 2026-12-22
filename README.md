@@ -42,8 +42,8 @@ each other. There are no accounts, no company server, no ads and no tracking.
 - **Who owes whom**, person to person, or **simplified** to the fewest payments that settle the
   whole group (optional, per group).
 - **Record a payment** in a couple of taps, with the amount filled in.
-- **Pay through your own UPI app** with the UPI plugin: the amount is filled in and the payment is
-  recorded once it goes through. Being paid? Show a QR code with the amount in it.
+- **Pay in your own UPI app** with the UPI plugin: copy the UPI ID and open the app in one tap, or
+  save a QR code with the amount in it. Being paid? Show the QR code on your screen.
 - **Statements**: share a PDF of anyone's ledger in a group.
 
 ### Keeping it honest

@@ -49,7 +49,7 @@ Plugins are off until you turn them on.
 
 - **Receipt scanner**: reads the bill on your phone, offline. Nothing is uploaded or logged. The
   photo is kept with the expense if you save it.
-- **UPI payments**: opens your own UPI app with the amount filled in. UPI IDs you enter stay on
+- **UPI payments**: copies a UPI ID and opens your own UPI app, or makes a QR code for it. UPI IDs you enter stay on
   your phone, unless you switch on **Share it with my groups**: then your own ID, and only that, goes
   to everyone in your rupee groups, encrypted like the rest and signed by your phone so nobody can
   swap in another. Switch it off, or remove the plugin, and it's taken off their phones the next
