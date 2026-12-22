@@ -180,7 +180,7 @@ private object UpiPay : PaymentAction {
                 Column {
                     Text(if (paying) "Pay with UPI" else "Get paid by UPI", style = MaterialTheme.typography.titleMedium, color = c.ink, fontWeight = FontWeight.Bold)
                     Text(
-                        if (paying) "Opens your UPI app with ${request.to} and the amount filled in" else "${request.from} scans this with any UPI app",
+                        if (paying) "Opens your UPI app with the amount filled in. Check the name it shows." else "${request.from} scans this with any UPI app",
                         style = MaterialTheme.typography.bodySmall, color = c.muted,
                     )
                 }
@@ -236,7 +236,7 @@ private fun PayPart(r: PaymentRequest, context: Context, onPaid: (String) -> Uni
     val ready = amount != null && payee != null
     PrimaryButton(if (amount != null) "Pay ${shown(amount)} with a UPI app" else "Enter the amount first", ready) {
         outcome = null; ask = false
-        val link = payLink(payee ?: return@PrimaryButton, r.to, r.amount, "Checksum: ${r.groupName}")
+        val link = payLink(payee ?: return@PrimaryButton, r.amount)
         val intent = Intent(Intent.ACTION_VIEW, Uri.parse(link))
         runCatching { launcher.launch(Intent.createChooser(intent, "Pay with")) }
             .onFailure { outcome = "No UPI app on this phone can take the payment." }
@@ -259,7 +259,7 @@ private fun ReceivePart(r: PaymentRequest, context: Context, onPaid: (String) ->
     var current by remember { mutableStateOf(myVpa(context)) }
     MyVpa(context) { current = it }
     val mine = current ?: return
-    val link = payLink(mine, r.me, r.amount?.takeIf { it > 0 }, "Checksum: ${r.groupName}")
+    val link = payLink(mine, r.amount)
     val qr = remember(link) { qrBitmap(link, 720) }
     Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
         Box(Modifier.clip(RoundedCornerShape(18.dp)).background(Color.White).padding(14.dp)) {

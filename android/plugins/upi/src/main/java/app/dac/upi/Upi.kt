@@ -1,7 +1,5 @@
 package app.dac.upi
 
-import app.dac.plugin.cut
-import java.net.URLEncoder
 
 /*
  * UPI without a server: the standard "upi://pay" link (NPCI's deep-link format) that every UPI
@@ -27,8 +25,6 @@ fun vpaFrom(text: String): String? {
     return runCatching { java.net.URLDecoder.decode(pa, "UTF-8") }.getOrNull()?.takeIf(::validVpa)?.lowercase()
 }
 
-private fun enc(s: String) = URLEncoder.encode(s, "UTF-8").replace("+", "%20")
-
 /**
  * Paise as UPI writes rupees: always two decimals, no grouping ("1250.50"), in ASCII digits
  * whatever the phone's language (a Marathi or Bengali phone would otherwise write its own).
@@ -36,15 +32,17 @@ private fun enc(s: String) = URLEncoder.encode(s, "UTF-8").replace("+", "%20")
 fun rupeesText(paise: Long): String = String.format(java.util.Locale.ROOT, "%d.%02d", paise / 100, paise % 100)
 
 /**
- * The payment link: pay [vpa] (shown as [name]) [paise], with [note]. Without an amount the
- * payer types it in their app. Names and notes are trimmed to what UPI apps show.
+ * The payment link: pay [vpa], a valid UPI ID, [paise]. Without an amount the payer types it in
+ * their app.
+ *
+ * Nothing in it is ever percent-encoded: some UPI apps read "%40" as it stands and look for an
+ * ID that doesn't exist. The name (a required field) is the ID's own first part, not what the
+ * group calls the person: that isn't the name their bank has, which the UPI app looks up itself.
  */
-fun payLink(vpa: String, name: String, paise: Long?, note: String?): String = buildString {
-    append("upi://pay?pa=").append(enc(vpa.trim()))
-    append("&pn=").append(enc(name.trim().cut(40).ifEmpty { vpa.substringBefore('@') }))
+fun payLink(vpa: String, paise: Long?): String = buildString {
+    append("upi://pay?pa=").append(vpa).append("&pn=").append(vpa.substringBefore('@'))
     if (paise != null && paise > 0) append("&am=").append(rupeesText(paise))
-    append("&cu=INR")
-    note?.trim()?.cut(50)?.takeIf { it.isNotEmpty() }?.let { append("&tn=").append(enc(it)) }
+    append("&cu=INR&tn=Checksum")
 }
 
 /** What a UPI app said when it handed back: how it went, and its reference for the payment. */

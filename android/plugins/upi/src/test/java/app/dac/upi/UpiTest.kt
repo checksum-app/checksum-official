@@ -19,18 +19,15 @@ class UpiTest {
     }
 
     @Test fun link() {
-        assertEquals(
-            "upi://pay?pa=bala%40oksbi&pn=Bala%20K&am=1250.05&cu=INR&tn=Checksum%3A%20Flat%203B",
-            payLink("bala@oksbi", "Bala K", 125005, "Checksum: Flat 3B"),
-        )
-        assertEquals("upi://pay?pa=bala%40oksbi&pn=bala&cu=INR", payLink("bala@oksbi", "", null, null))
+        assertEquals("upi://pay?pa=bala.k@oksbi&pn=bala.k&am=1250.05&cu=INR&tn=Checksum", payLink("bala.k@oksbi", 125005))
+        assertEquals("upi://pay?pa=9876543210@ybl&pn=9876543210&cu=INR&tn=Checksum", payLink("9876543210@ybl", null))
     }
 
-    /** Cut through an emoji, a long note would reach the UPI app with a "?" at its end. */
-    @Test fun aLongNoteIsCutBetweenLetters() {
-        val pizza = "\uD83C\uDF55"
-        val link = payLink("bala@oksbi", "Bala", 100, "a".repeat(49) + pizza + pizza)
-        assertTrue(link, link.endsWith("&tn=" + "a".repeat(49) + "%F0%9F%8D%95"))
+    /** Some UPI apps don't decode the link: "name%40bank" was looked up as it stood. */
+    @Test fun nothingInTheLinkNeedsDecoding() {
+        val link = payLink(vpaFrom("upi://pay?pa=Bala_K-1%40oksbi&pn=Bala")!!, 100)
+        assertFalse(link, '%' in link || '+' in link)
+        assertEquals("bala_k-1@oksbi", vpaFrom(link))
     }
 
     /** A phone in Marathi writes numbers in Devanagari digits; the link must not. */
