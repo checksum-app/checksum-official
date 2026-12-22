@@ -59,6 +59,8 @@ import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.launch
+import uniffi.dac.Activity
+import uniffi.dac.ActivityKind
 import uniffi.dac.formatAmount
 import uniffi.dac.parseAmount
 
@@ -73,6 +75,15 @@ fun paidNote(typed: String, ref: String): String {
     val end = ref.trim().cut(NoteMax / 2)
     val start = typed.trim().cut(NoteMax - end.length - 3).trim()
     return listOf(start, end).filter { it.isNotEmpty() }.joinToString(" · ")
+}
+
+/**
+ * This payment as somebody already recorded it today, if they did: either of the two may, so the
+ * second to get to it is about to count the money twice.
+ */
+fun recordedToday(activity: List<Activity>, from: String, to: String, amount: Long): Activity? = activity.firstOrNull {
+    it.kind == ActivityKind.PAYMENT && !it.voided && it.total == amount && localDay(it.createdMs) == PhoneClock.today &&
+        it.paidBy.firstOrNull()?.name == from && it.owedBy.firstOrNull()?.name == to
 }
 
 /** Record a payment (settle up), or edit one: an edit keeps who paid whom, only amount/note change. */
@@ -99,6 +110,7 @@ fun PaymentScreen(gid: String, obj: String?, from0: String?, to0: String?, amoun
     var opened by rememberSaveable { mutableStateOf("$amountText\n") }
     var leaving by remember { mutableStateOf(false) }
     var saving by remember { mutableStateOf(false) }
+    var again by remember { mutableStateOf<Activity?>(null) }   // the same payment, recorded already
     var groupName by remember { mutableStateOf("") }
     var creator by remember { mutableStateOf("") }
     var currency by remember { mutableStateOf("") }   // (until the group's is known)
@@ -168,6 +180,16 @@ fun PaymentScreen(gid: String, obj: String?, from0: String?, to0: String?, amoun
         }
     }
 
+    /** Saves what was typed in; the same payment twice in a day is asked about first. */
+    fun saveTyped() {
+        val amt = amount ?: return
+        if (editing) return save(note)
+        scope.launch {
+            val same = repo.readOrNull { it.detail(gid) }?.let { recordedToday(it.activity, from, to, amt) }
+            if (same == null) save(note) else { keyboard?.hide(); haptics.reject(); again = same }
+        }
+    }
+
     CompositionLocalProvider(LocalPeople provides slots, LocalGhosts provides ghosts) {
         Scaffold(
             containerColor = Page,
@@ -204,7 +226,7 @@ fun PaymentScreen(gid: String, obj: String?, from0: String?, to0: String?, amoun
                         enabled = amount != null && from.isNotEmpty() && to.isNotEmpty() && from != to && allowed == true,
                         busy = saving,
                         color = Owed,
-                    ) { save(note) }
+                    ) { saveTyped() }
                 }
                 }
             },
@@ -266,6 +288,22 @@ fun PaymentScreen(gid: String, obj: String?, from0: String?, to0: String?, amoun
                     )
                 }
             }
+        }
+        again?.let { a ->
+            DacDialog(
+                onDismissRequest = { again = null },
+                containerColor = Card,
+                title = { Text("Already recorded today", style = MaterialTheme.typography.titleLarge) },
+                text = {
+                    Text(
+                        "This payment is already in the group: ${if (a.createdBy == me) "you" else a.createdBy} added it at ${clockTime(a.createdMs)}. " +
+                            "Record another only if ${rupees(a.total)} was paid twice.",
+                        style = MaterialTheme.typography.bodyMedium,
+                    )
+                },
+                confirmButton = { BigButton("Record another", Modifier.width(180.dp), color = Owed) { again = null; save(note) } },
+                dismissButton = { TextButton(onClick = { again = null }) { Text("Cancel", color = Muted) } },
+            )
         }
         if (leaving) DacDialog(
             onDismissRequest = { leaving = false },

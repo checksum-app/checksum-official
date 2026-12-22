@@ -67,6 +67,7 @@ mod tests {
         assert!(s.starts_with("DAC1:") && s.len() < 300, "{s}");
         assert_eq!(Invite::decode(&s), Some(inv));
         assert_eq!(Invite::decode("DAC1:!!"), None);
+        assert_eq!(Invite::decode(&s[..s.len() - 9]), None, "cut short");
         assert_eq!(Invite::decode("https://example.com"), None);
         assert_eq!(MemberCard::decode(&s), None, "an invite is not a member card");
     }

@@ -135,7 +135,8 @@ when.
   meet, Checksum doesn't pick one. The expense is marked as a conflict and left out of the
   balances until someone in it opens it and taps **Keep this version** on the right one.
 - **Possible duplicates.** Two identical payments recorded on different phones at about the same
-  time are flagged. Both still count until one of the people in it deletes the extra one.
+  time are flagged. Both still count until one of the people in it deletes the extra one. If the
+  payment is already on your phone when you go to record it, Checksum asks before adding another.
 
 ## Syncing
 

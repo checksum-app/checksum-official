@@ -72,6 +72,12 @@ Once someone deletes an expense that charged them, nobody else may make a later 
 that names them again. Only they can. Without this, whoever paid could re-add a disputed charge
 straight after it was disputed, and the two could edit back and forth forever.
 
+### Settled is settled
+
+Who owes whom is worked out item by item, from the expenses and payments since everyone in the
+group was last at zero. Without that, debts that go round in a circle (Asha owes Bala, Bala owes
+Chitra, Chitra owes Asha, all the same amount) would be asked for though everyone is even.
+
 ### Duplicate payments
 
 Two payments with the same people and amount, made on different phones without either having

@@ -65,6 +65,13 @@
             </intent-filter>
         </activity>
 
+        <!-- The QR scanner's own screen is declared landscape-only: opening it turned the phone's
+             picture sideways. It follows the phone's rotation setting, like every other screen. -->
+        <activity
+            android:name="com.journeyapps.barcodescanner.CaptureActivity"
+            android:screenOrientation="unspecified"
+            tools:replace="android:screenOrientation" />
+
         <!-- WorkManager starts when it's first needed, set up by DacApp, not at every launch. -->
         <provider
             android:name="androidx.startup.InitializationProvider"

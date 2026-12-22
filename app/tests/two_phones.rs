@@ -911,3 +911,30 @@ fn a_newcomer_with_a_members_name_is_not_that_member() {
         assert!(a.accept_member_card(card).unwrap_err().to_string().contains("handed to Bala"));
     }
 }
+
+/// Three debts round in a circle cancel out: everyone is even, so nobody is asked to pay, and
+/// the circle doesn't come back with the next expense.
+#[test]
+fn once_everyone_is_even_nobody_is_asked_to_pay() {
+    let l = Ledger::open(":memory:".into()).unwrap();
+    let gid = l.create_group("Trip".into(), "Asha".into(), "INR".into()).unwrap();
+    l.add_ghost(gid.clone(), "Bala".into()).unwrap();
+    l.add_ghost(gid.clone(), "Chitra".into()).unwrap();
+    let pay = |who: &str, of: &str, amount: i64| l.add_expense(gid.clone(), Some("Tea".into()), vec![share(who, amount)], vec![share(of, amount)]).unwrap();
+    let owed = |who: &str| {
+        let p = l.ledger(gid.clone(), who.into()).unwrap();
+        assert_eq!(p.owed_to_me.iter().map(|x| x.amount).sum::<i64>() - p.i_owe.iter().map(|x| x.amount).sum::<i64>(), p.net, "{who}'s add up");
+        p.owed_to_me.iter().map(|x| (x.name.clone(), x.amount)).collect::<Vec<_>>()
+    };
+    pay("Asha", "Bala", 100);
+    pay("Bala", "Chitra", 100);
+    assert_eq!(owed("Bala"), [("Chitra".to_string(), 100)], "still open while anyone is out");
+    let last = pay("Chitra", "Asha", 100);
+    assert!(["Asha", "Bala", "Chitra"].iter().all(|n| owed(n).is_empty()));
+    pay("Asha", "Bala", 90);
+    assert_eq!(owed("Asha"), [("Bala".to_string(), 90)]);
+    assert!(owed("Bala").is_empty() && owed("Chitra").is_empty());
+    // take one side of the circle away, and the rest of it is owed again
+    l.delete_item(gid.clone(), last).unwrap();
+    assert_eq!((owed("Asha"), owed("Bala")), (vec![("Bala".to_string(), 190)], vec![("Chitra".to_string(), 100)]));
+}

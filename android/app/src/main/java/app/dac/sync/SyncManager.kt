@@ -369,7 +369,7 @@ class SyncManager(context: Context, private val repo: Repo) {
     /** One group with one peer: Wi-Fi first, Bluetooth if that fails or there's no Wi-Fi path. */
     private fun syncGroupWith(p: Peer, ways: Ways, gid: String): uniffi.dac.SyncSummary {
         fun talk(ch: Watched, photos: Long, quiet: () -> Unit) = repo.ledger.syncInitiator(gid).use { s ->
-            try { runSession(s, ch.input, ch.output, PhotoLink(app as DacApp, photos)) } catch (e: Exception) {
+            try { runSession(s, ch.input, ch.output, PhotoLink(app as DacApp, photos), ::isPaused) } catch (e: Exception) {
                 if (ch.gaveUp) quiet()
                 throw e
             }
@@ -430,7 +430,7 @@ class SyncManager(context: Context, private val repo: Repo) {
     private fun answer(ch: Watched, photoBudget: Long) {
         try {
             repo.ledger.syncResponder().use { s ->
-                quietly { runSession(s, ch.input, ch.output, PhotoLink(app as DacApp, photoBudget)) }
+                quietly { runSession(s, ch.input, ch.output, PhotoLink(app as DacApp, photoBudget), ::isPaused) }
                 val sum = s.summary()
                 if (sum.groupId == null) return // not one of our groups
                 if (sum.received > 0u) log("${sum.groupName}: got ${sum.received} from ${sum.peerName ?: "a phone"}")
@@ -645,9 +645,9 @@ class SyncManager(context: Context, private val repo: Repo) {
 /**
  * Drive a SyncSession over a byte stream: each frame is a 4-byte big-endian length then
  * the bytes. Returns when both sides said Bye; throws if the link or the peer fails.
- * With [photos], bill photos go both ways too (see [PhotoLink]).
+ * With [photos], bill photos go both ways too (see [PhotoLink]). Hangs up on anyone [paused].
  */
-fun runSession(session: SyncSession, rawIn: InputStream, rawOut: OutputStream, photos: PhotoLink? = null) {
+fun runSession(session: SyncSession, rawIn: InputStream, rawOut: OutputStream, photos: PhotoLink? = null, paused: (String) -> Boolean = { false }) {
     val input = DataInputStream(BufferedInputStream(rawIn))
     val output = DataOutputStream(BufferedOutputStream(rawOut))
     fun send(frames: List<ByteArray>) {
@@ -658,6 +658,7 @@ fun runSession(session: SyncSession, rawIn: InputStream, rawOut: OutputStream, p
         output.flush()
     }
     var offered = false
+    var known = false
     fun offer() {
         // the initiator knows its group from the start, the responder after the first frame
         if (offered || photos == null) return
@@ -672,7 +673,11 @@ fun runSession(session: SyncSession, rawIn: InputStream, rawOut: OutputStream, p
         require(len in 1..MAX_FRAME) { "bad frame length $len" }
         val buf = ByteArray(len)
         input.readFully(buf)
-        send(session.onFrame(buf))
+        val reply = session.onFrame(buf)
+        // The other phone says whose it is before anything else. (Its address can't: Bluetooth
+        // makes up a new one every few minutes, so a paused person's call looks like a stranger's.)
+        if (!known) session.summary().peerName?.let { known = true; if (paused(it)) throw EOFException("Syncing with $it is paused") }
+        send(reply)
         offer()
         if (photos != null) {
             photos.store(session)

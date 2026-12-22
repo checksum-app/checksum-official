@@ -12,9 +12,20 @@ Added:
 - Receipts for cloud file sync: the Cloud file panel shows who is up to date with you, and
   whether your changes are in the file or still waiting. A group whose cloud file stops working
   says so at the top, with Try again.
+- Recording a payment that was already recorded today, by you or by the other person, asks first.
 
 Fixes:
 
+- Scanning a QR code no longer turns the screen sideways.
+- A group invite that was damaged or cut short is refused straight away, and says so. Joining
+  names the group you're about to join.
+- An edited or deleted expense's page says when it was added as well as when it was changed.
+- Once everyone in a group is even, nobody is asked to pay. Debts that went round in a circle, as
+  they can after settling with "simplify debts" on, were still listed on phones without it.
+- Pausing someone on the People page now holds over Bluetooth too: their phone could still call in
+  and sync.
+- Tapping "1 item needs review" in a group opens that item.
+- Settle up brings who owes whom into view; the Add expense button could cover it.
 - "All settled" on the home card could be cut to "All" on narrow phones.
 - Pulling down on the Sync screen, or tapping Sync now there, checks the cloud files too.
 - The cloud file is checked every 5 seconds while the app is open (was 15), and read in full

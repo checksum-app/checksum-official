@@ -326,7 +326,13 @@ fun GroupScreen(
                                 Box(Modifier.padding(top = 2.dp)) {
                                     FolderActions(
                                         listOf(
-                                            BarAction("Settle up", Glyphs.Settle) { go(1) },
+                                            BarAction("Settle up", Glyphs.Settle) {
+                                                go(1)
+                                                // brought up to who owes whom, with nothing over it
+                                                val tabsAt = listState.layoutInfo.visibleItemsInfo.firstOrNull { it.key == "tabs" }?.index
+                                                scrollingDown = true
+                                                if (tabsAt != null) scope.launch { listState.animateScrollToItem(tabsAt, listState.layoutInfo.beforeContentPadding) }
+                                            },
                                             BarAction("People", Glyphs.People, on = tab == 2) { go(2) },
                                             BarAction("Send", Glyphs.Send) { sending = true },
                                             BarAction("Invite", Glyphs.Invite) { showInvite = true },
@@ -361,12 +367,13 @@ fun GroupScreen(
                                 }
                             }
                         }
-                        if (d.summary.conflicts > 0u) {
+                        val clash = d.activity.firstOrNull { it.conflicted }
+                        if (clash != null && d.summary.conflicts > 0u) {
                             item {
                                 Notice(
                                     "${d.summary.conflicts} ${if (d.summary.conflicts == 1u) "item needs" else "items need"} review",
-                                    "Two people changed the same thing before syncing. It's left out of everyone's balance until someone picks the right version.",
-                                    OwesTint, Owes,
+                                    "Two people changed the same thing before syncing. It's left out of everyone's balance until someone picks the right version. Tap to see both.",
+                                    OwesTint, Owes, onClick = { openItem(clash.obj) },
                                 )
                             }
                         }
@@ -476,7 +483,7 @@ fun GroupScreen(
                     Text(
                         "Frees ${kb(d.summary.bytes)} here. " +
                             afterDeleting(d.summary) + " " +
-                            (if (d.summary.myNet != 0L) "You still ${if (d.summary.myNet < 0) "owe" else "are owed"} ${rupeesAbs(d.summary.myNet)} here. "
+                            (if (d.summary.myNet != 0L) "You ${if (d.summary.myNet < 0) "still owe" else "are still owed"} ${rupeesAbs(d.summary.myNet)} here. "
                             else if (!simplified && d.me.iOwe.isNotEmpty()) "You're even here overall, but still have people to pay and collect from. " else "") +
                             "Consider Archive instead if you just want it out of the way.",
                         style = MaterialTheme.typography.bodyMedium,
@@ -882,8 +889,9 @@ fun InviteDialog(gid: String, d: GroupDetail, close: () -> Unit) {
 }
 
 @Composable
-fun Notice(title: String, body: String, bg: Color, fg: Color, actions: (@Composable () -> Unit)? = null) {
-    Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(PanelCorner)).background(bg).padding(16.dp)) {
+fun Notice(title: String, body: String, bg: Color, fg: Color, onClick: (() -> Unit)? = null, actions: (@Composable () -> Unit)? = null) {
+    val tap = if (onClick == null) Modifier else Modifier.bouncyClick(onClick = onClick)
+    Column(Modifier.fillMaxWidth().then(tap).clip(RoundedCornerShape(PanelCorner)).background(bg).padding(16.dp)) {
         Text(title, style = MaterialTheme.typography.titleSmall, color = fg)
         Spacer(Modifier.height(4.dp))
         Text(body, style = MaterialTheme.typography.bodyMedium, color = Ink)

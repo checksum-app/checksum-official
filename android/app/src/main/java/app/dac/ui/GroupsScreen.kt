@@ -93,6 +93,7 @@ import app.dac.plugin.cut
 import kotlinx.coroutines.flow.conflate
 import kotlinx.coroutines.launch
 import uniffi.dac.GroupSummary
+import uniffi.dac.inviteGroup
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -153,7 +154,11 @@ fun GroupsScreen(start: String? = null, open: (String) -> Unit, openMember: (gid
 
     fun gotInvite(text: String) {
         val code = extractCode(text, "DAC1:")
-        if (code != null) invite = code else scope.launch { haptics.reject(); snack.showSnackbar("That isn't a group invite") }
+        if (code != null && inviteGroup(code) != null) invite = code
+        else scope.launch {
+            haptics.reject()
+            snack.showSnackbar(if (code == null) "That isn't a group invite" else "That invite is damaged or cut short. Ask for it again")
+        }
     }
     val scan = rememberQrScanner("Scan the group invite") { gotInvite(it) }
 
@@ -363,7 +368,7 @@ fun GroupsScreen(start: String? = null, open: (String) -> Unit, openMember: (gid
                 Text(
                     "Frees ${kb(g.bytes)} here. " +
                         afterDeleting(g) + " " +
-                        (if (g.myNet != 0L) "You still ${if (g.myNet < 0) "owe" else "are owed"} ${rupeesAbs(g.myNet, g.currency)} there. " else if (isOpen(g, home?.glances?.get(g.id))) "You're even there overall, but still have people to pay and collect from. " else ""),
+                        (if (g.myNet != 0L) "You ${if (g.myNet < 0) "still owe" else "are still owed"} ${rupeesAbs(g.myNet, g.currency)} there. " else if (isOpen(g, home?.glances?.get(g.id))) "You're even there overall, but still have people to pay and collect from. " else ""),
                     style = MaterialTheme.typography.bodyMedium,
                 )
             },
@@ -418,7 +423,7 @@ fun GroupsScreen(start: String? = null, open: (String) -> Unit, openMember: (gid
     }
     invite?.let { code ->
         NamePairDialog(
-            title = "Join group",
+            title = "Join ${inviteGroup(code) ?: "group"}",
             first = null,
             second = "Your name in this group" to myName,
             confirm = "Join",

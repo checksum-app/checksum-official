@@ -149,7 +149,9 @@ fun ItemScreen(gid: String, obj: String, back: () -> Unit, editExpense: (String)
                                 style = MaterialTheme.typography.bodySmall, color = Faint,
                             )
                         } else {
-                            Text(stamp(a.timeMs), style = MaterialTheme.typography.bodySmall, color = Faint)
+                            // (an old one changed today wasn't added today)
+                            val change = if (a.voided) " · deleted ${stamp(a.timeMs)}" else if (a.edited) " · edited ${stamp(a.timeMs)}" else ""
+                            Text((if (change.isEmpty()) "" else "Added ") + stamp(a.createdMs) + change, style = MaterialTheme.typography.bodySmall, color = Faint)
                         }
                         Spacer(Modifier.height(12.dp))
                         if (isPay) {
@@ -250,7 +252,7 @@ fun ItemScreen(gid: String, obj: String, back: () -> Unit, editExpense: (String)
                                 "Both count. " + if (mine) "If it was really paid once, delete one of them; if both are real, leave them."
                                 else "If it was really paid once, either of the two people in it can delete one.",
                             WarnTint, Warn,
-                            if (!mine) null else { { BigButton("Delete this one", Modifier.width(180.dp), color = Owes) { run("Deleting", deleting = true) { it.deleteItem(gid, obj) } } } },
+                            actions = if (!mine) null else { { BigButton("Delete this one", Modifier.width(180.dp), color = Owes) { run("Deleting", deleting = true) { it.deleteItem(gid, obj) } } } },
                         )
                     }
                 }

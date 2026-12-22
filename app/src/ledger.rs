@@ -808,7 +808,7 @@ impl Ledger {
     /// it (by scanning our member card, or approving our request during a sync) we can
     /// sync and read the group but not add anything.
     pub fn join_group(&self, invite: String, my_name: String) -> Result<String> {
-        let inv = Invite::decode(&invite).ok_or_else(|| invalid("That QR code isn't a group invite"))?;
+        let inv = Invite::decode(&invite).ok_or_else(|| invalid("That isn't a whole group invite"))?;
         let gid = group_id(&inv.creator);
         // Rejoining a group this phone deleted: come back as yourself, with your old key and
         // name, so the group recognises you and your history syncs straight back.
@@ -1475,6 +1475,35 @@ fn counted(g: &Group, conflicts: &[String]) -> Counted {
     out
 }
 
+/// What's still open: the expenses and payments since everyone in the group was last at zero.
+/// Before that nobody owed anyone, though item by item their debts may have gone round in a
+/// circle (A owes B, B owes C, C owes A), which nobody should be asked to pay.
+fn since_settled(c: &Counted) -> (Vec<&CItem>, Vec<&CItem>) {
+    let mut all: Vec<&CItem> = c.exp.iter().chain(&c.pay).collect();
+    all.sort_by(|a, b| a.time_ms.cmp(&b.time_ms).then(a.obj.cmp(&b.obj)));
+    let mut net: BTreeMap<&str, i64> = BTreeMap::new();
+    let (mut open, mut done) = (0usize, HashSet::new());
+    let mut run = Vec::new();
+    for it in all {
+        for (who, by) in it.paid.iter().map(|x| (&x.0, x.1)).chain(it.owed.iter().map(|x| (&x.0, -x.1))) {
+            let n = net.entry(who).or_default();
+            let was = *n != 0;
+            *n += by;
+            match (was, *n != 0) {
+                (false, true) => open += 1,
+                (true, false) => open -= 1,
+                _ => {}
+            }
+        }
+        run.push(it.obj.as_str());
+        if open == 0 {
+            done.extend(run.drain(..));
+        }
+    }
+    let open = |i: &&CItem| !done.contains(i.obj.as_str());
+    (c.exp.iter().filter(open).collect(), c.pay.iter().filter(open).collect())
+}
+
 fn person_ledger(c: &Counted, name: &str, me: &str, net: i64) -> PersonLedger {
     let part = |side: &money::Side| side.iter().filter(|x| x.0 == name).map(|x| x.1).sum::<i64>();
     let line = |it: &CItem, kind: ActivityKind, amount: i64, with: Option<String>| LedgerLine {
@@ -1495,8 +1524,9 @@ fn person_ledger(c: &Counted, name: &str, me: &str, net: i64) -> PersonLedger {
         c.pay.iter().filter(|p| p.owed[0].0 == name).map(|p| line(p, ActivityKind::Payment, p.paid[0].1, Some(p.paid[0].0.clone()))).collect();
 
     // Direct balances with everyone else, keeping the items they're made of.
-    let exps: Vec<(money::Side, money::Side)> = c.exp.iter().map(|e| (e.paid.clone(), e.owed.clone())).collect();
-    let pays: Vec<(String, String, i64)> = c.pay.iter().map(|p| (p.paid[0].0.clone(), p.owed[0].0.clone(), p.paid[0].1)).collect();
+    let (exp, pay) = since_settled(c);
+    let exps: Vec<(money::Side, money::Side)> = exp.iter().map(|e| (e.paid.clone(), e.owed.clone())).collect();
+    let pays: Vec<(String, String, i64)> = pay.iter().map(|p| (p.paid[0].0.clone(), p.owed[0].0.clone(), p.paid[0].1)).collect();
     let mut per: BTreeMap<String, Vec<PairLine>> = BTreeMap::new();
     for k in money::contributions(&exps, &pays) {
         let (other, amount) = if k.creditor == name {
@@ -1507,8 +1537,8 @@ fn person_ledger(c: &Counted, name: &str, me: &str, net: i64) -> PersonLedger {
             continue;
         };
         let (it, kind) = match k.source {
-            money::Source::Expense(i) => (&c.exp[i], ActivityKind::Expense),
-            money::Source::Payment(i) => (&c.pay[i], ActivityKind::Payment),
+            money::Source::Expense(i) => (exp[i], ActivityKind::Expense),
+            money::Source::Payment(i) => (pay[i], ActivityKind::Payment),
         };
         per.entry(other).or_default().push(PairLine { obj: it.obj.clone(), kind, note: it.note.clone(), time_ms: it.time_ms, date: it.date.clone(), amount });
     }
@@ -1551,6 +1581,12 @@ pub fn parse_amount(text: String) -> Option<i64> {
 #[uniffi::export]
 pub fn format_amount(paise: i64) -> String {
     money::format_paise(paise)
+}
+
+/// The group an invite is to, or nothing when it's damaged or was cut short.
+#[uniffi::export]
+pub fn invite_group(invite: String) -> Option<String> {
+    Invite::decode(&invite).map(|i| clean_name(&i.name).unwrap_or_else(|_| "Group".into()))
 }
 
 /// Split `total` across `names` by integer `weights` (all 1 = equal split). Shares sum

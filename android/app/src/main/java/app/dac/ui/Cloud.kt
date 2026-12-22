@@ -178,7 +178,7 @@ fun CloudPrompt(gid: String, d: GroupDetail) {
     if (!on) return
     // linked: nothing to show while it works, and the trouble when it doesn't
     state[gid]?.let { g -> if (g.error != null && !g.busy) CloudTrouble(gid, g); return }
-    if (hidden || d.summary.nameTaken != null) return
+    if (hidden || d.summary.removed || d.summary.nameTaken != null) return
     CloudSetup(gid, d, prompt = true) { cloud.hidePrompt(gid); hidden = true }
 }
 

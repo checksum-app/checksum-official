@@ -1,6 +1,7 @@
 package app.dac
 
 import app.dac.plugin.cut
+import app.dac.ui.recordedToday
 import app.dac.ui.Happened
 import app.dac.ui.NewDay
 import app.dac.ui.Said
@@ -212,5 +213,16 @@ class ClockAndTextTest {
         assertEquals(" was added by Asha (no app)", systemText(all.takeLast(1), me = "Me"))
         // a day beginning between two of them parts them
         assertEquals(2, chatRows(listOf(added("Asha", ms(today.minusDays(1), 23)), added("Bala", ms(today, 1))), "Me", emptyMap()).count { it is Happened })
+    }
+
+    /** The same payment twice in a day is asked about; another amount, direction or day isn't, nor one deleted. */
+    @Test fun aPaymentRecordedTwiceIsNoticed() {
+        val paid = item("p", ms(LocalDate.now(), 12), "Vik", ActivityKind.PAYMENT)
+        assertEquals("p", recordedToday(listOf(paid), "Vik", "Me", 100)?.obj)
+        assertEquals(null, recordedToday(listOf(paid), "Vik", "Me", 101))
+        assertEquals(null, recordedToday(listOf(paid), "Me", "Vik", 100))
+        assertEquals(null, recordedToday(listOf(paid.copy(voided = true)), "Vik", "Me", 100))
+        assertEquals(null, recordedToday(listOf(item("p", ms(LocalDate.now().minusDays(1), 12), "Vik", ActivityKind.PAYMENT)), "Vik", "Me", 100))
+        assertEquals(null, recordedToday(listOf(item("e", ms(LocalDate.now(), 12), "Vik")), "Vik", "Me", 100))
     }
 }
