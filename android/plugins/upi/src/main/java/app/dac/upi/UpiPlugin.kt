@@ -125,6 +125,8 @@ private fun upiApps(context: Context): List<String> = runCatching {
 private object UpiPay : PaymentAction {
     override val id = "upi-pay"
 
+    override fun pays(request: PaymentRequest) = request.currency == "INR" && request.from == request.me && request.to != request.me
+
     @Composable
     override fun Panel(request: PaymentRequest, onPaid: (note: String) -> Unit) {
         val c = LocalPluginColors.current

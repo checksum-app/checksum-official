@@ -2,6 +2,16 @@
 
 Notable changes to Checksum, newest first. Versions follow [Semantic Versioning](https://semver.org).
 
+## Unreleased
+
+Fixes:
+
+- The payment screen no longer looks as if its bottom button sends money. Pay with UPI comes first,
+  the button that only records says so, and without the UPI plugin the screen says how to add it.
+- Settle up starts with how your balance adds up and a button for a payment you made. Writing down
+  someone else's payment is now called that, "Record on their behalf", and sits with what
+  they owe.
+
 ## 0.1.2 (2026-12-22)
 
 Added:

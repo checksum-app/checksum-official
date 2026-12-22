@@ -124,6 +124,10 @@ data class PaymentRequest(
  */
 interface PaymentAction {
     val id: String
+
+    /** Whether the person using this phone can send this payment from here: recording it then comes second. */
+    fun pays(request: PaymentRequest): Boolean = false
+
     @Composable
     fun Panel(request: PaymentRequest, onPaid: (note: String) -> Unit)
 }

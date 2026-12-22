@@ -104,17 +104,21 @@ Nothing you've typed is lost if Android closes the app while you're in the camer
 
 ## Payments and settling up
 
-**Settle up** in a group shows who owes whom. By default it shows the direct debts between pairs
+**Settle up** in a group shows how your balance adds up, a button to record a payment you made, and
+then who owes whom. By default it shows the direct debts between pairs
 of people. In the group menu, **Advanced: simplify debts** shows instead the fewest payments that
 settle the whole group (this changes only what's shown, not the ledger).
 
-**Recording a payment.** Tap a suggested payment, or record one yourself: who paid, who received
-it, and how much. Add a note such as "UPI" or "cash" if you like. A payment can be recorded by
-either of the two people in it (or, for people without the app, by the group's creator).
+**Recording a payment.** **Record a payment you made** is for your own. When someone has paid
+you, **Record on their behalf**, next to what they owe, writes it down for them. Add a note such
+as "UPI" or "cash" if you like. A payment can be recorded by either of the two people in it (or,
+for people without the app, by the group's creator).
 
-**Paying through UPI.** With the UPI plugin on, the payment screen offers to open your own UPI app
-with the amount filled in, and records the payment once it goes through. If you're the one being paid,
-you can show a QR code with the amount in it.
+**Paying through UPI.** With the UPI plugin on, the payment screen offers to open your own UPI
+app with the amount filled in, and records the payment once it goes through. Only the person
+paying needs the plugin. UPI IDs aren't shared with the group: you type the other person's, and
+your phone remembers it. **Already paid? Record**, at the bottom, only writes down a payment you
+made some other way. If you're the one being paid, you can show a QR code with the amount in it.
 
 **Statements.** From anyone's ledger, **Share statement** makes a PDF of what they owe and are
 owed in the group, with the expenses behind it.

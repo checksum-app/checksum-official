@@ -159,6 +159,11 @@ fun PaymentScreen(gid: String, obj: String?, from0: String?, to0: String?, amoun
     fun close() { if (!saving) { if (touched) { keyboard?.hide(); leaving = true } else done() } }
     BackHandler(enabled = touched || saving) { close() }
 
+    // what the payment plugins are asked about, once it's known that this phone can record it
+    val request = if (!editing && allowed == true && currency.isNotEmpty() && from.isNotEmpty() && to.isNotEmpty() && from != to)
+        PaymentRequest(from, to, me, amount, currency, groupName, gid) else null
+    val payHere = request != null && payActions.any { it.pays(request) }
+
     /** Records it; [withNote] is what's typed, or what a plugin says (a UPI app's reference). */
     fun save(withNote: String) {
         val amt = amount ?: return
@@ -196,7 +201,12 @@ fun PaymentScreen(gid: String, obj: String?, from0: String?, to0: String?, amoun
             topBar = {
                 TopAppBar(
                     colors = TopAppBarDefaults.topAppBarColors(containerColor = Page),
-                    title = { Text(if (editing) "Edit payment" else "Record a payment", style = MaterialTheme.typography.titleLarge) },
+                    title = {
+                        Text(
+                            if (editing) "Edit payment" else if (me.isEmpty() || from == me) "Record a payment" else "Record $from's payment",
+                            style = MaterialTheme.typography.titleLarge, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+                        )
+                    },
                     navigationIcon = { IconButton(onClick = { haptics.tap(); close() }) { Icon(Icons.Default.Close, "Cancel") } },
                 )
             },
@@ -214,14 +224,16 @@ fun PaymentScreen(gid: String, obj: String?, from0: String?, to0: String?, amoun
                     CalculatorPad("Amount", amountText, onValue = { amountText = it }, onDone = { padOpen = false })
                 } else
                 Column(Modifier.background(Page).padding(16.dp).navigationBarsPadding().imePadding()) {
-                    BigButton(
+                    // Paying is the main thing where it can be done from here, so this mustn't look like it
+                    if (payHere && amount != null && !saving) GhostButton("Already paid? Record ${rupees(amount)}") { saveTyped() }
+                    else BigButton(
                         if (allowed == false) {
                             // (said on the button it would have been refused at)
                             if (from == me || to == me) "You can't record payments here any more"
                             else "Only ${from} or ${to} can record this".takeIf { it.length <= 44 } ?: "Only the two of them can record this"
                         } else if (amount != null && from.isNotEmpty() && to.isNotEmpty()) {
-                            // long names give way to the amount, which is what's being agreed to
-                            "${label(from)} paid ${if (to == me) "you" else to} ${rupees(amount)}".takeIf { it.length <= 44 } ?: "Save · ${rupees(amount)}"
+                            // (never "You paid…": it was taken for the button that pays)
+                            if (editing) "Save · ${rupees(amount)}" else "Record ${rupees(amount)} as paid"
                         } else if (amount == null) (if (amountText.isBlank()) "Enter the amount" else "That amount is too large") else if (to.isEmpty()) "Choose who received it" else "Save",
                         enabled = amount != null && from.isNotEmpty() && to.isNotEmpty() && from != to && allowed == true,
                         busy = saving,
@@ -249,6 +261,23 @@ fun PaymentScreen(gid: String, obj: String?, from0: String?, to0: String?, amoun
                         PersonTile(n, label(n), to == n, Owed) { if (!editing) { haptics.tick(); to = n } }
                     }
                 }
+                // plugins that move the money (UPI): paying records the payment once it goes through, so
+                // they wait until it's known that it can be. (A UPI app's answer can come before that, when
+                // Android closed this app while the other was in front: the money went, and nothing was recorded.)
+                if (request != null) {
+                    payActions.forEach { act ->
+                        androidx.compose.runtime.key(act.id) {
+                            PluginTheme {
+                                act.Panel(request) { ref ->
+                                    haptics.confirm()
+                                    // in the field too: if it can't be saved, the reference is still there to save again
+                                    note = paidNote(note, ref)
+                                    save(note)
+                                }
+                            }
+                        }
+                    }
+                }
                 Panel {
                     OutlinedTextField(
                         note, { note = it.cut(NoteMax) },
@@ -259,23 +288,12 @@ fun PaymentScreen(gid: String, obj: String?, from0: String?, to0: String?, amoun
                         modifier = Modifier.fillMaxWidth().onFocusChanged { if (it.isFocused) padOpen = false },
                     )
                 }
-                // plugins that move the money (UPI): paying records the payment once it goes through, so
-                // they wait until it's known that it can be. (A UPI app's answer can come before that, when
-                // Android closed this app while the other was in front: the money went, and nothing was recorded.)
-                if (!editing && allowed == true && currency.isNotEmpty() && from.isNotEmpty() && to.isNotEmpty() && from != to) {
-                    payActions.forEach { act ->
-                        androidx.compose.runtime.key(act.id) {
-                            PluginTheme {
-                                act.Panel(PaymentRequest(from, to, me, amount, currency, groupName, gid)) { ref ->
-                                    haptics.confirm()
-                                    // in the field too: if it can't be saved, the reference is still there to save again
-                                    note = paidNote(note, ref)
-                                    save(note)
-                                }
-                            }
-                        }
-                    }
-                }
+                if (request != null && !payHere) Text(
+                    (if (from == me) "This records a payment you've already made. No money moves."
+                    else "This records a payment $from has already made, on their behalf. No money moves.") +
+                        if (from == me && currency == "INR" && payActions.isEmpty()) " To pay from here, add UPI payments in Settings, Plugin store." else "",
+                    style = MaterialTheme.typography.bodySmall, color = Muted, modifier = Modifier.padding(horizontal = 4.dp),
+                )
                 if (from.isNotEmpty() && to.isNotEmpty()) {
                     val other = if (from == me) to else from
                     Text(

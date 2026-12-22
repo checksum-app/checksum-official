@@ -57,6 +57,7 @@ import uniffi.dac.PersonLedger
 /**
  * One person's ledger. For "me" it has Pay / Remind / Record actions; for anyone else
  * it's read-only. Every number can be opened to show the items it's made of.
+ * [after]: what goes under the sum and above the debts.
  */
 @Composable
 fun LedgerView(
@@ -64,6 +65,7 @@ fun LedgerView(
     groupName: String,
     openItem: (String) -> Unit,
     pay: ((from: String, to: String, amount: Long?) -> Unit)? = null,
+    after: (@Composable () -> Unit)? = null,
 ) {
     val ctx = LocalContext.current
     val you = l.isMe
@@ -77,28 +79,6 @@ fun LedgerView(
                 Text("No one owes ${if (you) "you" else l.name}, and ${if (you) "you owe" else "${l.name} owes"} no one in this group.", color = Muted, style = MaterialTheme.typography.bodyMedium)
             }
         }
-        if (l.iOwe.isNotEmpty()) {
-            Section("${if (you) "You owe" else "${l.name} owes"}", l.iOwe.sumOf { it.amount }, Owes) {
-                l.iOwe.forEach { p ->
-                    PairCard(p, l, Owes, openItem, actions = if (you && pay != null) {
-                        { SmallAction("Pay", Owes) { pay(l.name, p.name, p.amount) } }
-                    } else null)
-                }
-            }
-        }
-        if (l.owedToMe.isNotEmpty()) {
-            Section("${if (you) "Owed to you" else "Owed to ${l.name}"}", l.owedToMe.sumOf { it.amount }, Owed) {
-                l.owedToMe.forEach { p ->
-                    PairCard(p, l, Owed, openItem, actions = if (you && pay != null) {
-                        {
-                            SmallAction("Record payment", Brand, filled = false) { pay(p.name, l.name, p.amount) }
-                            SmallAction("Remind", Owed) { remind(ctx, p.name, p.amount, groupName) }
-                        }
-                    } else null)
-                }
-            }
-        }
-
         Panel {
             // one explanation for the whole sum, so each line has room for its label and amount
             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -132,6 +112,28 @@ fun LedgerView(
                 Box(Modifier.widthIn(max = 170.dp)) { AnimatedRupees(l.net, MaterialTheme.typography.headlineSmall, balanceColor(l.net)) }
             }
         }
+        after?.invoke()
+        if (l.iOwe.isNotEmpty()) {
+            Section("${if (you) "You owe" else "${l.name} owes"}", l.iOwe.sumOf { it.amount }, Owes) {
+                l.iOwe.forEach { p ->
+                    PairCard(p, l, Owes, openItem, actions = if (you && pay != null) {
+                        { SmallAction("Pay", Owes) { pay(l.name, p.name, p.amount) } }
+                    } else null)
+                }
+            }
+        }
+        if (l.owedToMe.isNotEmpty()) {
+            Section("${if (you) "Owed to you" else "Owed to ${l.name}"}", l.owedToMe.sumOf { it.amount }, Owed) {
+                l.owedToMe.forEach { p ->
+                    PairCard(p, l, Owed, openItem, actions = if (you && pay != null) {
+                        {
+                            SmallAction("Remind", Owed) { remind(ctx, p.name, p.amount, groupName) }
+                            SmallAction(OnTheirBehalf, Brand, filled = false) { pay(p.name, l.name, p.amount) }
+                        }
+                    } else null)
+                }
+            }
+        }
     }
 
     explain?.let { (title, body) ->
@@ -160,12 +162,15 @@ fun BetweenYou(name: String, amount: Long, owe: Boolean, me: String, groupName: 
         }
         Spacer(Modifier.height(12.dp))
         if (owe) BigButton("Pay") { pay(me, name, amount) }
-        else Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            GhostButton("Remind", Modifier.weight(1f)) { remind(ctx, name, amount, groupName) }
-            BigButton("Record payment", Modifier.weight(1f)) { pay(name, me, amount) }
+        else Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            BigButton("Remind") { remind(ctx, name, amount, groupName) }
+            GhostButton(OnTheirBehalf) { pay(name, me, amount) }
         }
     }
 }
+
+/** Said wherever the payment written down is someone else's: "Record payment" was taken for one's own. */
+private const val OnTheirBehalf = "Record on their behalf"
 
 private fun remind(ctx: android.content.Context, name: String, amount: Long, groupName: String) =
     shareText(ctx, "Hi $name, a quick reminder: you owe me ${rupees(amount)} in \"$groupName\" (Checksum).", "Remind $name")
@@ -332,40 +337,41 @@ fun YouTab(
     val ctx = LocalContext.current
     val me = d.summary.myName
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        if (simplified) {
-            Panel {
-                FitText("Simplified payments", MaterialTheme.typography.headlineSmall, Ink)
-                Text("The fewest payments that settle the whole group. Turn off in ⋮ → Advanced.", style = MaterialTheme.typography.bodySmall, color = Muted)
-                Spacer(Modifier.height(10.dp))
-                val mine = d.suggestions.filter { it.from == me || it.to == me }
-                if (mine.isEmpty()) Text("Nothing for you to pay or receive.", color = Muted)
-                mine.forEach { s ->
-                    val iPay = s.from == me
-                    val other = if (iPay) s.to else s.from
-                    Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(CardAlt).padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            Avatar(other, 40.dp)
-                            Spacer(Modifier.width(12.dp))
-                            Column(Modifier.weight(1f)) {
-                                Name(other, MaterialTheme.typography.titleSmall)
-                                Text(if (iPay) "you pay them" else "pays you", style = MaterialTheme.typography.labelSmall, color = Muted, maxLines = 1)
+        val others = d.members.map { it.name }.filter { it != me }
+        LedgerView(d.me, d.summary.name, openItem, pay.takeIf { !simplified }) {
+            // my own payment comes before the buttons that record other people's
+            if (d.summary.isMember && !d.summary.removed && others.isNotEmpty()) BigButton("Record a payment you made") { pay(me, others.singleOrNull() ?: "", null) }
+            if (simplified) {
+                Panel {
+                    FitText("Simplified payments", MaterialTheme.typography.headlineSmall, Ink)
+                    Text("The fewest payments that settle the whole group. Turn off in ⋮ → Advanced.", style = MaterialTheme.typography.bodySmall, color = Muted)
+                    Spacer(Modifier.height(10.dp))
+                    val mine = d.suggestions.filter { it.from == me || it.to == me }
+                    if (mine.isEmpty()) Text("Nothing for you to pay or receive.", color = Muted)
+                    mine.forEach { s ->
+                        val iPay = s.from == me
+                        val other = if (iPay) s.to else s.from
+                        Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(CardAlt).padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Avatar(other, 40.dp)
+                                Spacer(Modifier.width(12.dp))
+                                Column(Modifier.weight(1f)) {
+                                    Name(other, MaterialTheme.typography.titleSmall)
+                                    Text(if (iPay) "you pay them" else "pays you", style = MaterialTheme.typography.labelSmall, color = Muted, maxLines = 1)
+                                }
+                                Spacer(Modifier.width(8.dp))
+                                Box(Modifier.widthIn(max = 140.dp)) { FitText(rupees(s.amount), MaterialTheme.typography.titleLarge.copy(fontFamily = Display), if (iPay) Owes else Owed, end = true) }
                             }
-                            Spacer(Modifier.width(8.dp))
-                            Box(Modifier.widthIn(max = 140.dp)) { FitText(rupees(s.amount), MaterialTheme.typography.titleLarge.copy(fontFamily = Display), if (iPay) Owes else Owed, end = true) }
+                            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
+                                if (iPay) SmallAction("Pay", Owes) { pay(me, other, s.amount) }
+                                else SmallAction(OnTheirBehalf, Owed, filled = false) { pay(other, me, s.amount) }
+                            }
                         }
-                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
-                            if (iPay) SmallAction("Pay", Owes) { pay(me, other, s.amount) }
-                            else SmallAction("Record payment", Owed) { pay(other, me, s.amount) }
-                        }
+                        Spacer(Modifier.height(8.dp))
                     }
-                    Spacer(Modifier.height(8.dp))
                 }
             }
         }
-        LedgerView(d.me, d.summary.name, openItem, pay.takeIf { !simplified })
-        // money that isn't paying back one of the debts above: in advance, or between two others
-        val others = d.members.map { it.name }.filter { it != me }
-        if (d.summary.isMember && !d.summary.removed && others.isNotEmpty()) GhostButton("Record a payment") { pay(me, others.singleOrNull() ?: "", null) }
         Panel {
             Text("Anyone's ledger", style = MaterialTheme.typography.titleMedium)
             Text("Who they owe, who owes them, and the items behind it.", style = MaterialTheme.typography.bodySmall, color = Muted)
