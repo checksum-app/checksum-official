@@ -1,13 +1,20 @@
 # Checksum
 
-**Shared money, no servers.** Checksum is an Android app for splitting expenses with friends,
-flatmates and trips. Every phone keeps the group's full ledger and phones sync directly with
-each other. There are no accounts, no company server, no ads and no tracking.
+Checksum is a free, open source Android app for splitting expenses with friends, flatmates and
+trips. It's an alternative to Splitwise that needs no account and works offline: every phone keeps
+the group's full ledger, and the phones sync directly with each other. There's no company server,
+no ads and no tracking.
+
+[Website](https://checksum-app.github.io) ·
+[Download](https://github.com/checksum-app/checksum-official/releases/latest) ·
+[Coming from Splitwise](https://checksum-app.github.io/splitwise-alternative.html) ·
+[Splitting without internet](https://checksum-app.github.io/split-expenses-offline.html) ·
+[Questions](https://checksum-app.github.io/questions.html)
 
 <p align="center">
-  <a href="https://checksum-app.github.io/#video"><img src="docs/promo.jpg" width="720" alt="Checksum: a 90-second tour"></a>
+  <a href="https://checksum-app.github.io/video.html"><img src="docs/promo.jpg" width="720" alt="Checksum: a 90-second tour"></a>
   <br>
-  <a href="https://checksum-app.github.io/#video">Watch the 90-second tour</a>
+  <a href="https://checksum-app.github.io/video.html">Watch the 90-second tour</a>
 </p>
 
 ## Features

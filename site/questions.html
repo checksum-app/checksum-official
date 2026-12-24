@@ -3,22 +3,28 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <title>Questions · Checksum</title>
-  <meta name="description" content="How to install and use Checksum: joining a group, syncing without internet, losing a phone, privacy, and fixing common problems.">
+  <title>Checksum app help: installing, syncing, privacy, Splitwise</title>
+  <meta name="description" content="Help with the Checksum expense app: installing it, joining a group, syncing without internet, moving from Splitwise, losing a phone, and your privacy.">
+  <meta name="robots" content="max-image-preview:large">
   <meta name="theme-color" content="#F3F1E9">
-  <link rel="icon" href="assets/mark.svg" type="image/svg+xml">
+  <link rel="icon" href="favicon.ico" sizes="48x48">
+  <link rel="icon" href="assets/mark.svg" type="image/svg+xml" sizes="any">
+  <link rel="apple-touch-icon" href="apple-touch-icon.png">
   <link rel="canonical" href="https://checksum-app.github.io/questions.html">
   <meta property="og:type" content="website">
-  <meta property="og:title" content="Questions · Checksum">
+  <meta property="og:site_name" content="Checksum">
+  <meta property="og:title" content="Checksum app help: installing, syncing, privacy, Splitwise">
+  <meta property="og:description" content="Help with the Checksum expense app: installing it, joining a group, syncing without internet, moving from Splitwise, losing a phone, and your privacy.">
   <meta property="og:url" content="https://checksum-app.github.io/questions.html">
   <meta property="og:image" content="https://checksum-app.github.io/assets/og.jpg">
   <meta property="og:image:width" content="1200">
   <meta property="og:image:height" content="630">
+  <meta name="twitter:card" content="summary_large_image">
   <link rel="preload" href="assets/fonts/jakarta.woff" as="font" type="font/woff" crossorigin>
   <link rel="stylesheet" href="style.css">
-  <link rel="stylesheet" href="questions.css">
+  <link rel="stylesheet" href="page.css">
   <script>document.documentElement.classList.add("js")</script>
-  <script type="module" src="js/questions.js"></script>
+  <script type="module" src="js/page.js"></script>
 </head>
 <body class="page" data-tone="light">
   <aside class="rail">
@@ -36,7 +42,7 @@
         <a href="./#insights">Insights</a>
         <a href="./#looks">Looks</a>
         <a href="./#compare">Compare</a>
-        <a class="only-dock" href="./#video">Video</a>
+        <a class="only-dock" href="video.html">Video</a>
         <a class="only-dock" href="questions.html" aria-current="page">Questions</a>
         <a class="only-dock" href="https://github.com/checksum-app/checksum-official">GitHub</a>
       </nav>
@@ -44,7 +50,7 @@
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v11m0 0-4.6-4.6M12 15l4.6-4.6M5 19.6h14"/></svg><span>Download</span></a>
     </div>
     <div class="more">
-      <a href="./#video">Video</a>
+      <a href="video.html">Video</a>
       <a href="questions.html" aria-current="page">Questions</a>
       <a href="https://github.com/checksum-app/checksum-official">GitHub</a>
     </div>
@@ -52,122 +58,158 @@
 
   <main>
     <h1>Questions</h1>
-    <h2>Getting it working</h2>
-    <details>
-      <summary>How do I install it?</summary>
-      <p>On your Android phone, tap Download and open the file when it
-        finishes. Android asks whether your browser may install apps: allow it, then tap Install. You need
-        Android 8.0 or newer. Checksum isn't on the Play Store yet.</p>
+    <h2 class="group">About the app</h2>
+    <details id="what">
+      <summary><h3>What is Checksum?</h3></summary>
+      <p>An Android app for splitting expenses with friends, flatmates and on trips. You add what people
+        paid, and it works out who owes whom and the fewest payments that settle it. There's no account and no server: every
+        phone keeps the whole group, and the phones sync with each other directly.</p>
     </details>
-    <details>
-      <summary>Android warns that the app is from an unknown developer. Is it safe?</summary>
-      <p>Android shows that for any app not installed from the Play Store. Every release is built from the
-        public source code by GitHub, not on someone's laptop, and signed with the same key. You can check
-        the key's fingerprint, as the next answer shows. To go ahead, tap
-        More details, then Install anyway.</p>
-    </details>
-    <details>
-      <summary>How do I check that my download is genuine?</summary>
-      <p>Every release is signed with the same key. Compare the file's SHA-256 with the one on the
-        <a href="https://github.com/checksum-app/checksum-official/releases">release page</a>, or run
-        <code>apksigner verify --print-certs</code> on it and compare the certificate's SHA-256 digest:
-        <code class="fingerprint">663fb31a81a6cb9459cfe488325ac6ce32676e052f2893f07353c6b4e6e12424</code></p>
-    </details>
-    <details>
-      <summary>How do I update it?</summary>
-      <p>Download the new version and install it over the old one. Everything is kept. Don't uninstall
-        first: uninstalling deletes the app's data from that phone.</p>
-    </details>
-    <details>
-      <summary>How is it different from Splitwise?</summary>
-      <p>Splitwise keeps your group on its servers, needs an account, and limits how many expenses the free
-        plan can add each day. Checksum has no account, no server and no limits, and syncs even with no
-        internet. <a href="./#compare">See the comparison</a>. Already on Splitwise? The Splitwise
-        import plugin brings a group over, balances checked first.</p>
-    </details>
-    <details>
-      <summary>Is there an iPhone version?</summary>
-      <p>Not yet. Checksum is Android only for now.</p>
-    </details>
-    <details>
-      <summary>Does it cost anything?</summary>
+    <details id="price">
+      <summary><h3>Does it cost anything?</h3></summary>
       <p>No. It's free and open source, with no ads and nothing to buy.</p>
     </details>
+    <details id="iphone">
+      <summary><h3>Is there an iPhone version?</h3></summary>
+      <p>Not yet. Checksum is Android only for now. Friends with an iPhone can still be in your group:
+        add them by name, and you keep their share for them.</p>
+    </details>
+    <details id="splitwise">
+      <summary><h3>How is it different from Splitwise?</h3></summary>
+      <p>Splitwise keeps your group on its servers, needs an account, and lets you add 4 expenses a
+        day on the free plan. Checksum has no account, no server and no limit, and it syncs even with no internet. Splitwise
+        can do things Checksum can't, such as converting currencies, and it runs on iPhones.
+        <a href="splitwise-alternative.html">The two compared</a>.</p>
+    </details>
+    <details id="size">
+      <summary><h3>How big is it?</h3></summary>
+      <p>The download is 34 MB, and it takes about 55 MB once it's installed. Most of that is the part that
+        reads receipts on your phone.</p>
+    </details>
 
-    <h2>Using it</h2>
-    <details>
-      <summary>How do my friends join my group?</summary>
-      <p>Open the group and tap Invite. They tap Join on their phone and scan the code on your screen, or
-        paste the invite you sent them. Then they pick their name. As the group's creator you let them in,
-        either by scanning the code their phone shows, or by approving their request the next time your
-        phones sync.</p>
+    <h2 class="group">Getting it working</h2>
+    <details id="install">
+      <summary><h3>How do I install it?</h3></summary>
+      <p>On your Android phone, tap Download and open the file when it finishes. Android asks whether
+        your browser may install apps: allow it, then tap Install. You need Android 8.0 or newer. Checksum isn't on the Play
+        Store yet.</p>
     </details>
-    <details>
-      <summary>A friend doesn't want to install anything. Can they still be in the group?</summary>
-      <p>Yes. Add them as a person without the app. Everyone can split expenses with them, and the
-        group's creator keeps track of their share. If they install the app later, they join under the same
-        name and take over their own history.</p>
+    <details id="unknown-developer">
+      <summary><h3>Android warns that the app is from an unknown developer. Is it safe?</h3></summary>
+      <p>Android shows that for any app not installed from the Play Store. Every release is built from the
+        public source code by GitHub, not on someone's laptop, and signed with the same key. You can check the key's
+        fingerprint, as the next answer shows. To go ahead, tap More details, then Install anyway.</p>
     </details>
-    <details>
-      <summary>Do we all need to be online, or in the same place?</summary>
-      <p>No. Each phone works on its own, with or without internet. Phones catch up whenever they meet:
-        on the same Wi-Fi or a hotspot, over Bluetooth, through an updates file sent over any messenger,
-        or all the time through a shared cloud file with the cloud plugin.</p>
+    <details id="genuine">
+      <summary><h3>How do I check that my download is genuine?</h3></summary>
+      <p>Every release is signed with the same key. Compare the file's SHA-256 with the one on the
+        <a href="https://github.com/checksum-app/checksum-official/releases">release page</a>, or run <code>apksigner verify --print-certs</code> on it and compare the
+        certificate's SHA-256 digest:
+        <code class="fingerprint">663fb31a81a6cb9459cfe488325ac6ce32676e052f2893f07353c6b4e6e12424</code></p>
     </details>
-    <details>
-      <summary>Can someone change what I added, or cheat?</summary>
-      <p>No one can change or fake your entries: each one is signed by the phone that made it, and every
-        phone checks every entry against the same rules. Only people in an expense can edit or delete it,
-        every change is kept in its history, and once you dispute a charge against you, nobody else can put
-        it back.</p>
+    <details id="update">
+      <summary><h3>How do I update it?</h3></summary>
+      <p>Download the new version and install it over the old one. Everything is kept. Don't uninstall first:
+        uninstalling deletes the app's data from that phone.</p>
     </details>
-    <details>
-      <summary>What if two people change the same expense at the same time?</summary>
-      <p>Checksum doesn't guess. The expense is marked as a conflict and left out of everyone's balance
-        until someone in it opens it and picks the right version.</p>
+    <details id="import">
+      <summary><h3>How do I bring a group over from Splitwise?</h3></summary>
+      <p>Export the group as a spreadsheet in Splitwise, then open the file in Checksum with the Splitwise
+        import plugin on. You see the balances, checked against Splitwise's, before anything is added.
+        <a href="splitwise-alternative.html#move">Step by step</a>.</p>
     </details>
-    <details>
-      <summary>Where is my data? Who can see it?</summary>
-      <p>On your phone and the phones of the people in your group, and nowhere else. There's no Checksum
-        server. When it travels, it's encrypted with your group's key.
+
+    <h2 class="group">Using it</h2>
+    <details id="join">
+      <summary><h3>How do my friends join my group?</h3></summary>
+      <p>Open the group and tap Invite. They tap Join on their phone and scan the code on your screen, or paste
+        the invite you sent them. Then they pick their name. As the group's creator you let them in, either by scanning the
+        code their phone shows, or by approving their request the next time your phones sync.</p>
+    </details>
+    <details id="without-app">
+      <summary><h3>A friend doesn't want to install anything. Can they still be in the group?</h3></summary>
+      <p>Yes. Add them as a person without the app. Everyone can split expenses with them, and the group's
+        creator keeps track of their share. If they install the app later, they join under the same name and take over their
+        own history.</p>
+    </details>
+    <details id="online">
+      <summary><h3>Do we all need to be online, or in the same place?</h3></summary>
+      <p>No. Each phone works on its own, with or without internet. Phones catch up whenever they meet: on the
+        same Wi-Fi or a hotspot, over Bluetooth, through an updates file sent over any messenger, or all the time through a
+        shared cloud file with the cloud plugin. <a href="split-expenses-offline.html">How it works without internet</a>.</p>
+    </details>
+    <details id="currencies">
+      <summary><h3>Which currencies can we use?</h3></summary>
+      <p>Indian rupee, US dollar, euro, British pound, UAE dirham, Singapore dollar, Australian dollar, Canadian
+        dollar, Japanese yen and Thai baht. Each group uses one, and Checksum doesn't convert between them, so for a trip with
+        two currencies make two groups.</p>
+    </details>
+    <details id="pay">
+      <summary><h3>Can I pay a friend from the app?</h3></summary>
+      <p>With the UPI plugin, Checksum copies your friend's UPI ID and opens your UPI app, or saves a QR code with
+        the amount in it. You pay in your UPI app, and then record it here. UPI apps don't accept a payment to a person that
+        another app started, so that last step can't be skipped. Without UPI, pay however you like and record the payment.</p>
+    </details>
+    <details id="change">
+      <summary><h3>Can someone change what I added, or cheat?</h3></summary>
+      <p>No one can change or fake your entries: each one is signed by the phone that made it, and every phone
+        checks every entry against the same rules. Only people in an expense can edit or delete it, every change is kept in its
+        history, and once you dispute a charge against you, nobody else can put it back.</p>
+    </details>
+    <details id="conflict">
+      <summary><h3>What if two people change the same expense at the same time?</h3></summary>
+      <p>Checksum doesn't guess. The expense is marked as a conflict and left out of everyone's balance until
+        someone in it opens it and picks the right version.</p>
+    </details>
+    <details id="data">
+      <summary><h3>Where is my data? Who can see it?</h3></summary>
+      <p>On your phone and the phones of the people in your group, and nowhere else. There's no Checksum server.
+        When it travels, it's encrypted with your group's key.
         <a href="https://github.com/checksum-app/checksum-official/blob/main/docs/privacy.md">More on privacy</a></p>
     </details>
-    <details>
-      <summary>What happens if I lose my phone?</summary>
-      <p>Your groups are safe on your friends' phones. On your new phone, ask someone to invite you again
-        and join under a new name, such as "Asha (new phone)": your old entries keep counting under your old
-        name, and anyone you owe, or who owes you, can still record payments with it. A group that only you
-        have lives only on your phone, so send yourself its updates file now and then, or keep it in a cloud
-        file.</p>
+    <details id="export">
+      <summary><h3>Can I get my data out?</h3></summary>
+      <p>You can share a PDF statement of what anyone in a group owes and is owed, with the expenses behind it. An
+        updates file holds the whole group, for another phone with Checksum. There's no spreadsheet export yet.</p>
+    </details>
+    <details id="lost-phone">
+      <summary><h3>What happens if I lose my phone?</h3></summary>
+      <p>Your groups are safe on your friends' phones. On your new phone, ask someone to invite you again and join
+        under a new name, such as "Asha (new phone)": your old entries keep counting under your old name, and anyone you owe, or
+        who owes you, can still record payments with it. A group that only you have lives only on your phone, so send yourself
+        its updates file now and then, or keep it in a cloud file.</p>
     </details>
 
-    <h2>When something's not right</h2>
-    <details>
-      <summary>Our phones can't find each other.</summary>
-      <p>Open the app on both phones and put them on the same Wi-Fi, or turn on one phone's hotspot and
-        join it from the other. Some public and office Wi-Fi stops devices from seeing each other: on the
-        Sync screen, use Connect with a QR code instead, or turn on Bluetooth. Far apart, send an updates
-        file from the group's menu.</p>
+    <h2 class="group">When something's not right</h2>
+    <details id="cant-find">
+      <summary><h3>Our phones can't find each other.</h3></summary>
+      <p>Open the app on both phones and put them on the same Wi-Fi, or turn on one phone's hotspot and join it from
+        the other. Some public and office Wi-Fi stops devices from seeing each other: on the Sync screen, use Connect with a QR
+        code instead, or turn on Bluetooth. Far apart, send an updates file from the group's menu.</p>
     </details>
-    <details>
-      <summary>A friend's balance looks different from mine.</summary>
-      <p>Your phones haven't synced since one of you made a change. Sync, and both show the same figures:
-        the People sheet shows who's in step with you and when you last synced.</p>
+    <details id="balance">
+      <summary><h3>A friend's balance looks different from mine.</h3></summary>
+      <p>Your phones haven't synced since one of you made a change. Sync, and both show the same figures: the People
+        sheet shows who's in step with you and when you last synced.</p>
     </details>
-    <details>
-      <summary>I can't edit or delete an expense.</summary>
-      <p>Only people in an expense (who paid or who owes) can change it, and only the two people in a
-        payment can change that. The Edit and Delete buttons appear only where you're allowed to.</p>
+    <details id="cant-edit">
+      <summary><h3>I can't edit or delete an expense.</h3></summary>
+      <p>Only people in an expense (who paid or who owes) can change it, and only the two people in a payment can
+        change that. The Edit and Delete buttons appear only where you're allowed to.</p>
     </details>
-    <details>
-      <summary>The receipt scanner read something wrong.</summary>
-      <p>It shows everything it read for you to check, and warns when the items don't add up to the
-        bill's total. Fix any line before you save: nothing is saved until you tap Save. Flat, well-lit
-        photos with the whole bill in frame read best.</p>
+    <details id="scanner">
+      <summary><h3>The receipt scanner read something wrong.</h3></summary>
+      <p>It shows everything it read for you to check, and warns when the items don't add up to the bill's total. Fix
+        any line before you save: nothing is saved until you tap Save. Flat, well-lit photos with the whole bill in frame read
+        best.</p>
     </details>
 
     <footer>
-      <p>
+      <p class="links">
+        <a href="splitwise-alternative.html">Moving from Splitwise</a>
+        <a href="split-expenses-offline.html">Splitting without internet</a>
+        <a href="video.html">Video</a>
+        <a href="questions.html">Questions</a>
         <a href="https://github.com/checksum-app/checksum-official">Source code</a>
         <a href="https://github.com/checksum-app/checksum-official/blob/main/docs/user-guide.md">User guide</a>
         <a href="https://github.com/checksum-app/checksum-official/blob/main/docs/privacy.md">Privacy</a>

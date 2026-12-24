@@ -3,14 +3,18 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <title>Checksum · Split expenses with friends on Android</title>
-  <meta name="description" content="A free, open source Android app for splitting expenses with friends, flatmates and on trips. Scan receipts, sync phone to phone without internet, and settle up in the fewest payments. No account needed.">
+  <title>Checksum · Free Android app to split expenses with friends</title>
+  <meta name="description" content="Checksum is a free, open source Android app for splitting expenses with friends. It needs no account, reads receipts, and syncs phone to phone without internet.">
+  <meta name="robots" content="max-image-preview:large">
   <meta name="theme-color" content="#0B1B3F">
-  <link rel="icon" href="assets/mark.svg" type="image/svg+xml">
+  <link rel="icon" href="favicon.ico" sizes="48x48">
+  <link rel="icon" href="assets/mark.svg" type="image/svg+xml" sizes="any">
+  <link rel="apple-touch-icon" href="apple-touch-icon.png">
   <link rel="canonical" href="https://checksum-app.github.io/">
   <meta name="google-site-verification" content="9VrYRofW4G4FA_0wnzAJmM76tYO8uoQaWxw26NLAHOk">
   <meta property="og:type" content="website">
-  <meta property="og:title" content="Checksum · Split expenses with friends on Android">
+  <meta property="og:site_name" content="Checksum">
+  <meta property="og:title" content="Checksum · Free Android app to split expenses with friends">
   <meta property="og:description" content="Scan receipts, sync phone to phone without internet, and settle up in the fewest payments. Free and open source.">
   <meta property="og:url" content="https://checksum-app.github.io/">
   <meta property="og:image" content="https://checksum-app.github.io/assets/og.jpg">
@@ -18,10 +22,11 @@
   <meta property="og:image:height" content="630">
   <meta name="twitter:card" content="summary_large_image">
   <script type="application/ld+json">
-    {"@context": "https://schema.org", "@type": "VideoObject", "name": "Checksum: split expenses with friends on Android",
-     "description": "A minute and a half with the Checksum app: splitting a bill, scanning a receipt, syncing without internet and settling up.",
-     "thumbnailUrl": "https://checksum-app.github.io/assets/video.jpg", "contentUrl": "https://checksum-app.github.io/assets/checksum.mp4",
-     "uploadDate": "2026-12-21T00:00:00+05:30", "duration": "PT1M28S"}
+    [{"@context": "https://schema.org", "@type": "WebSite", "name": "Checksum", "url": "https://checksum-app.github.io/",
+      "alternateName": ["Checksum expense app", "Checksum for Android", "checksum-app.github.io"]},
+     {"@context": "https://schema.org", "@type": "Organization", "name": "Checksum", "url": "https://checksum-app.github.io/",
+      "logo": "https://checksum-app.github.io/apple-touch-icon.png", "sameAs": ["https://github.com/checksum-app"],
+      "description": "A free, open source Android app for splitting expenses with friends, without accounts or servers."}]
   </script>
   <link rel="preload" href="assets/fonts/jakarta.woff" as="font" type="font/woff" crossorigin>
   <link rel="preload" href="assets/shots/home_tall.webp" as="image">
@@ -48,7 +53,7 @@
         <a href="#insights">Insights</a>
         <a href="#looks">Looks</a>
         <a href="#compare">Compare</a>
-        <a class="only-dock" data-watch href="assets/checksum.mp4">Video</a>
+        <a class="only-dock" data-watch href="video.html">Video</a>
         <a class="only-dock" href="questions.html">Questions</a>
         <a class="only-dock" href="https://github.com/checksum-app/checksum-official">GitHub</a>
       </nav>
@@ -56,7 +61,7 @@
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v11m0 0-4.6-4.6M12 15l4.6-4.6M5 19.6h14"/></svg><span>Download</span></a>
     </div>
     <div class="more">
-      <a data-watch href="assets/checksum.mp4">Video</a>
+      <a data-watch href="video.html">Video</a>
       <a href="questions.html">Questions</a>
       <a href="https://github.com/checksum-app/checksum-official">GitHub</a>
     </div>
@@ -78,7 +83,7 @@
         <div class="buttons">
           <a class="button" data-get href="https://github.com/checksum-app/checksum-official/releases/latest">
             <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v11m0 0-4.6-4.6M12 15l4.6-4.6M5 19.6h14"/></svg>Download free for Android</a>
-          <a class="button watch" data-watch href="assets/checksum.mp4"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5.2v13.6L19 12 8 5.2Z"/></svg>Watch the video</a>
+          <a class="button watch" data-watch href="video.html"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5.2v13.6L19 12 8 5.2Z"/></svg>Watch the video</a>
         </div>
       </div>
       <p class="sr">Checksum is a free, open source Android app for sharing expenses with friends, flatmates and on trips.
@@ -103,7 +108,10 @@
     </section>
 
     <section class="scene" id="sync" data-bg="#101A3A" data-tone="dark">
-      <div class="text"><h2>Sync without internet</h2></div>
+      <div class="text">
+        <h2>Sync without internet</h2>
+        <a class="onward" href="split-expenses-offline.html"><span>How it works <i>with no signal</i></span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14m0 0-5.6-5.6M19 12l-5.6 5.6"/></svg></a>
+      </div>
       <div class="opts" role="group" aria-label="Ways to sync">
         <button type="button">Wi-Fi</button>
         <button type="button">Bluetooth</button>
@@ -144,7 +152,10 @@
     </section>
 
     <section class="scene" id="compare" data-bg="#F3F1E9" data-tone="light">
-      <div class="text"><h2>How it compares</h2></div>
+      <div class="text">
+        <h2>How it compares</h2>
+        <a class="onward" href="splitwise-alternative.html"><span>Details <i>for Splitwise users</i></span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14m0 0-5.6-5.6M19 12l-5.6 5.6"/></svg></a>
+      </div>
       <div class="opts apps" role="group" aria-label="Compare Checksum with">
         <button type="button">Splitwise</button>
         <button type="button">Tricount</button>

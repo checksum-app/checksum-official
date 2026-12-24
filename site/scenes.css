@@ -5,9 +5,9 @@
 .launching .brand { visibility: hidden; }
 
 /* titles rise as their screen arrives */
-.js .scene h1, .js .scene h2, .js .scene .text > .buttons, .js .scene .opts, .js .scene .chips { opacity: 0; translate: 0 44px; transition: opacity 0.25s ease, translate 0.3s ease; }
-.js .scene.on h1, .js .scene.on h2, .js .scene.on .text > .buttons, .js .scene.on .opts, .js .scene.on .chips { opacity: 1; translate: 0 0; transition: opacity 0.5s ease, translate 0.9s var(--spring); }
-.js .scene.on .text > .buttons { transition-delay: 0.08s; }
+.js .scene h1, .js .scene h2, .js .scene .onward, .js .scene .text > .buttons, .js .scene .opts, .js .scene .chips { opacity: 0; translate: 0 44px; transition: opacity 0.25s ease, translate 0.3s ease; }
+.js .scene.on h1, .js .scene.on h2, .js .scene.on .onward, .js .scene.on .text > .buttons, .js .scene.on .opts, .js .scene.on .chips { opacity: 1; translate: 0 0; transition: opacity 0.5s ease, translate 0.9s var(--spring); }
+.js .scene.on .text > .buttons, .js .scene.on .onward { transition-delay: 0.08s; }
 .js .scene.on .opts, .js .scene.on .chips { transition-delay: 0.14s; }
 
 /* ---- the phone: 1em is 1/36 of its screen */
@@ -244,7 +244,7 @@
 
 /* ---- compare */
 #compare { justify-content: center; gap: clamp(20px, 3.4vh, 40px); padding-right: var(--gap); padding-top: 3vh; padding-bottom: 3vh; }
-#compare .text { width: auto; }
+#compare .text { width: 100%; max-width: 1500px; display: flex; justify-content: space-between; align-items: baseline; }
 #compare h2 { font-size: clamp(34px, 4vw, 78px); }
 .table { width: 100%; max-width: 1500px; }
 table { width: 100%; border-collapse: collapse; table-layout: fixed; }
@@ -292,7 +292,7 @@ tbody tr:last-child .us { border-radius: 0 0 22px 22px; }
   .chip { flex: none; width: 74px; }
 
   #compare { justify-content: space-between; padding: var(--top) 22px calc(var(--dock) + 14px); }
-  #compare h2 { font-size: clamp(30px, 8.4vw, 60px); }
+  #compare h2 { font-size: clamp(27px, 7.6vw, 60px); }
   .apps { display: flex; }
   /* nine rows share what the title, the tabs and the dock leave */
   th, td, thead th, thead td { height: calc((var(--h, 100dvh) - var(--top) - var(--dock) - 150px) / 9); font-size: clamp(16px, 4.3vw, 24px); }

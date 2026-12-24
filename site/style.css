@@ -96,6 +96,12 @@ img, svg { display: block; }
 .text { width: 31vw; display: grid; gap: clamp(28px, 4vh, 44px); justify-items: start; }
 .region { position: absolute; inset: 0 0 0 var(--region-left); pointer-events: none; }
 
+/* the way to a page that says more */
+.onward { display: inline-flex; align-items: center; gap: 9px; font-weight: 700; font-size: clamp(18px, 1.35vw, 25px); letter-spacing: -0.025em; }
+.onward i { font-style: normal; }
+.onward svg { width: 1.15em; height: 1.15em; fill: none; stroke: var(--accent); stroke-width: 2.8; stroke-linecap: round; stroke-linejoin: round; transition: transform 0.45s var(--spring); }
+.onward:hover svg { transform: translateX(5px); }
+
 /* what a screen can show: big words, one lit at a time */
 .opts { display: flex; flex-direction: column; align-items: flex-start; }
 .opts button {
@@ -172,11 +178,9 @@ body[data-scene="start"] .get { opacity: 0; visibility: hidden; transform: trans
 .get-dialog .close { position: absolute; top: 16px; right: 16px; width: 44px; height: 44px; display: grid; place-items: center; border-radius: 50%; }
 .get-dialog .close svg { width: 22px; height: 22px; stroke: currentColor; stroke-width: 2.4; stroke-linecap: round; }
 @keyframes pop { from { transform: scale(0.8); opacity: 0; } }
-/* words only: on an iPhone, and until the first version is out */
+/* words only, on an iPhone */
 .get-dialog.note img, .get-dialog.note .button { display: none; }
 .get-dialog.note { padding-top: 72px; }
-/* links to GitHub show once the project is public there */
-.js:not(.released) .rail a[href*="github.com"]:not(.get) { display: none; }
 
 /* ---- phones and small tablets: the rail becomes a dock under the thumb */
 @media (max-width: 999px) {
@@ -214,7 +218,9 @@ body[data-scene="start"] .get { opacity: 0; visibility: hidden; transform: trans
   body[data-scene="start"] .get { transform: none; width: 0; margin-left: -8px; }
 
   .scene { padding: var(--top) 22px calc(var(--dock) + 14px); justify-content: space-between; gap: 0; }
-  .text { width: 100%; gap: 22px; }
+  .text { width: 100%; gap: 22px; position: relative; }
+  .onward { position: absolute; right: 0; bottom: 0; padding: 20px 0 0 20px; font-size: 17px; }
+  .onward i { display: none; }
   .region { inset: calc(var(--top) + var(--head)) 0 calc(var(--dock) + 78px) 0; }
   .opts {
     flex: none; flex-direction: row; gap: 26px; width: calc(100% + 44px); margin: 0 -22px; padding: 0 22px; overflow-x: auto; scrollbar-width: none; pointer-events: auto; position: relative;
@@ -230,6 +236,7 @@ body[data-scene="start"] .get { opacity: 0; visibility: hidden; transform: trans
   :root { --head: 88px; }
   h2 { font-size: clamp(36px, 8vw, 76px); }
   .scene { padding-left: 44px; padding-right: 44px; }
+  #sync .onward { bottom: -34px; font-size: 20px; }
   .opts { width: calc(100% + 88px); margin: 0 -44px; padding: 0 44px; }
   .brand { left: 44px; }
   .dock { left: 50%; right: auto; translate: -50% 0; width: min(720px, calc(100% - 40px)); }
@@ -246,6 +253,7 @@ body[data-scene="start"] .get { opacity: 0; visibility: hidden; transform: trans
   .opts button { min-height: 0; padding: 5px 0 9px; font-size: 19px; }
   .opts button::after { bottom: 2px; }
   .brand { left: 34px; }
+  #sync .onward { bottom: 0; font-size: 16px; }
   #start { padding-top: 58px; }
   .buttons { flex-wrap: nowrap; max-width: none; }
   #start .button { min-height: 48px; font-size: 15px; width: auto; padding: 0 14px; gap: 7px; }

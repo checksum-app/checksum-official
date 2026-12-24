@@ -1,0 +1,99 @@
+/* The pages that are read: the questions, the video and the two longer answers.
+   The same rail and type as the first page, on a page that scrolls. */
+
+.page { overflow: auto; background: var(--paper); height: auto; }
+.page main { max-width: calc(var(--rail) + 1060px); padding: clamp(40px, 8vh, 96px) clamp(28px, 6vw, 120px) 80px calc(var(--rail) + var(--gap)); }
+.page h1 { font-size: clamp(44px, 5.2vw, 96px); margin-bottom: clamp(24px, 4vh, 40px); }
+.page h2 { font-size: clamp(30px, 3vw, 54px); margin: clamp(68px, 12vh, 124px) 0 clamp(18px, 2.6vh, 28px); }
+.page h3 { margin: 0 0 8px; font-weight: 700; font-size: clamp(20px, 1.6vw, 27px); letter-spacing: -0.03em; line-height: 1.25; text-wrap: balance; }
+.page p, .page li { font-size: clamp(18px, 1.3vw, 21px); line-height: 1.6; max-width: 40em; color: #2B3444; text-wrap: pretty; }
+.page .lead { font-size: clamp(21px, 1.75vw, 29px); line-height: 1.45; letter-spacing: -0.015em; max-width: 33em; color: var(--ink); }
+.page main p a, .page main li a, .page main td a { color: #00754B; font-weight: 600; text-decoration: underline; text-decoration-thickness: 2px; text-underline-offset: 3px; }
+.page main .buttons { margin-top: clamp(26px, 4vh, 38px); }
+.page .more a[aria-current] { opacity: 1; }
+.page h2[id] { scroll-margin-top: 44px; }
+figure { margin: 0; }
+figure img { width: 100%; height: auto; border-radius: clamp(24px, 3vw, 44px); }
+.page .note { font-size: clamp(16px, 1.1vw, 18px); color: #4A5364; margin-top: 20px; }
+
+/* a few answers side by side */
+.pairs { display: grid; grid-template-columns: 1fr 1fr; gap: clamp(30px, 4.6vh, 50px) clamp(36px, 4vw, 72px); }
+.three { grid-template-columns: repeat(3, 1fr); gap: clamp(30px, 4.6vh, 50px) clamp(28px, 2.6vw, 48px); }
+.page p + .pairs { margin-top: clamp(28px, 4vh, 40px); }
+.apart { margin-top: clamp(68px, 12vh, 124px); }
+.pairs h2 { margin: 0 0 10px; font-size: clamp(21px, 1.7vw, 30px); letter-spacing: -0.035em; line-height: 1.2; }
+
+/* the two apps compared */
+.versus { width: 100%; border-collapse: collapse; table-layout: fixed; }
+.versus th, .versus td { padding: 15px 14px; text-align: left; font-size: clamp(18px, 1.3vw, 21px); line-height: 1.35; letter-spacing: -0.02em; font-weight: 500; }
+.versus tbody th { font-weight: 700; padding-left: 0; }
+.versus thead th { font-size: clamp(20px, 1.5vw, 27px); font-weight: 800; padding-top: 20px; }
+.versus tbody th, .versus tbody td:not(.us) { box-shadow: inset 0 2px rgba(11, 19, 36, 0.1); }
+.versus .us { background: var(--navy); color: #fff; font-weight: 700; padding-left: 24px; }
+.versus thead .us { border-radius: 22px 22px 0 0; }
+.versus tbody tr:last-child .us { border-radius: 0 0 22px 22px; }
+
+/* step by step, with a picture beside the steps when there's room */
+.steps { list-style: none; margin: 0; padding: 0; counter-reset: step; display: grid; gap: 26px; }
+.steps li { counter-increment: step; position: relative; padding-left: 62px; }
+.steps li::before {
+  content: counter(step); position: absolute; left: 0; top: 0; width: 42px; height: 42px; border-radius: 50%; display: grid; place-items: center;
+  background: var(--navy); color: #fff; font-weight: 800; font-size: 20px; line-height: 1;
+}
+.beside { display: grid; grid-template-columns: 1.15fr 1fr; gap: clamp(36px, 4vw, 72px); align-items: start; }
+.beside figure img { box-shadow: 0 30px 60px -30px rgba(11, 19, 36, 0.35); }
+figcaption { margin-top: 14px; font-size: 16px; color: #4A5364; }
+
+/* the video, and what's in it */
+.film video { width: 100%; height: auto; aspect-ratio: 16 / 9; border-radius: clamp(16px, 2.2vw, 34px); background: #05070D; display: block; }
+.parts { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: 1fr 1fr; column-gap: clamp(36px, 4vw, 72px); }
+.parts button { width: 100%; display: flex; gap: 20px; align-items: baseline; padding: 15px 0; text-align: left; border-bottom: 2px solid rgba(11, 19, 36, 0.1); font-weight: 700; font-size: clamp(19px, 1.5vw, 25px); letter-spacing: -0.03em; transition: color 0.2s; }
+.parts button:hover { color: #00754B; }
+.parts span { font: 500 0.78em var(--mono); color: #00754B; }
+
+/* questions that open */
+.page .group { color: #008556; font-size: clamp(27px, 2.5vw, 42px); margin: clamp(56px, 9vh, 96px) 0 12px; letter-spacing: -0.035em; }
+.page h1 + .group { margin-top: clamp(40px, 7vh, 80px); }
+details { border-bottom: 2px solid rgba(11, 19, 36, 0.1); scroll-margin-top: 28px; }
+summary { list-style: none; cursor: pointer; position: relative; padding: 24px 56px 24px 0; transition: color 0.2s; }
+summary h3 { margin: 0; }
+summary::-webkit-details-marker { display: none; }
+summary:hover { color: #00754B; }
+summary::before, summary::after {
+  content: ""; position: absolute; right: 8px; top: 50%; width: 20px; height: 3px; margin-top: -1.5px; border-radius: 3px; background: currentColor;
+  transition: transform 0.45s var(--spring);
+}
+summary::after { transform: rotate(90deg); }
+[open] summary::before { transform: rotate(180deg); }
+[open] summary::after { transform: rotate(0deg); }
+details p { padding: 0 56px 30px 0; }
+[open] p { animation: open 0.5s var(--ease); }
+@keyframes open { from { transform: translateY(-12px); opacity: 0; } }
+code { font: 500 0.9em var(--mono); }
+.fingerprint { display: block; margin-top: 14px; word-break: break-all; color: #00754B; }
+
+footer { margin-top: clamp(64px, 12vh, 124px); display: grid; gap: 16px; max-width: 44em; }
+.page footer p { font-size: 17px; color: #4A5364; }
+footer .links { display: flex; flex-wrap: wrap; gap: 10px 24px; }
+
+@media (max-width: 999px) {
+  .page main { padding: calc(var(--top) + 70px) 22px calc(var(--dock) + 40px); }
+  .page h1 { font-size: clamp(39px, 11vw, 76px); }
+  .page h2 { font-size: clamp(30px, 8vw, 50px); }
+  .page .brand { position: absolute; opacity: 1; transform: none; pointer-events: auto; }
+  .page main .buttons { max-width: none; }
+  .page main .button { min-height: 58px; font-size: clamp(17px, 4.9vw, 21px); }
+  .pairs, .three, .beside { grid-template-columns: 1fr; }
+  .pairs h2 { font-size: clamp(22px, 6vw, 34px); }
+  summary { padding-right: 44px; }
+  details p { padding-right: 0; }
+}
+@media (max-width: 999px) and (min-width: 640px) { .page main { padding-left: 44px; padding-right: 44px; } }
+@media (max-width: 639px) {
+  .parts { grid-template-columns: 1fr; }
+  .versus th, .versus td { padding: 13px 8px; font-size: 16px; }
+  .versus thead th { font-size: 18px; }
+  .versus .us { padding-left: 14px; }
+  .versus tbody th { padding-right: 10px; }
+  .page main .button { width: 100%; padding: 0 14px; }
+}
