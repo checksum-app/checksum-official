@@ -3,6 +3,9 @@
 import { $, $$ } from "./util.js";
 
 const REPO = "checksum-app/checksum-official";
+// The newest version when this was written. GitHub answers only so many questions an hour from one
+// address, and phones on mobile data share theirs, so the buttons have a file without asking.
+const KNOWN = "0.1.4";
 const apple = /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
 const android = /Android/.test(navigator.userAgent);
 
@@ -24,9 +27,11 @@ export async function release() {
     $("p", dialog).textContent = "There's no iPhone app yet. Open this page on an Android phone to get it.";
   }
 
+  const point = (url) => { for (const a of $$("[data-apk], [data-get]")) a.href = url; };
+  point(`https://github.com/${REPO}/releases/download/v${KNOWN}/checksum-${KNOWN}.apk`);
   const answer = await fetch(`https://api.github.com/repos/${REPO}/releases/latest`, { headers: { Accept: "application/vnd.github+json" } }).catch(() => null);
-  if (!answer?.ok) return; // the links lead to the release's page instead
+  if (!answer?.ok) return;
   const { assets } = await answer.json();
   const apk = assets.find((a) => /^checksum-.*\.apk$/.test(a.name));
-  if (apk) for (const a of $$("[data-apk], [data-get]")) a.href = apk.browser_download_url;
+  if (apk) point(apk.browser_download_url);
 }

@@ -90,6 +90,8 @@ tagged source.
    git tag v0.1.0
    git push origin v0.1.0
    ```
+4. Once it's published, set `KNOWN` in `site/js/release.js` to the new version and publish the
+   website. The site offers that version whenever GitHub can't tell it which one is newest.
 
 The [release workflow](../.github/workflows/release.yml) checks the tag matches `versionName`,
 runs the tests, builds the APK, signs it with the release key, refuses to publish if the signing
